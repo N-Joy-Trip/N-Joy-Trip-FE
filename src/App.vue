@@ -2,6 +2,7 @@
 import { computed, reactive, ref, watchEffect } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useDemoSession } from './auth/demoSession'
+import BrandLogo from './components/BrandLogo.vue'
 import { plannerMenus as menus, type PlannerMenu } from './plannerMenus'
 import { findDemoTrip } from './trips/demoTrips'
 
@@ -59,28 +60,33 @@ function toggleMenu(menu: PlannerMenu) {
 <template>
   <div class="workspace" :class="{ 'workspace--without-sidebar': !showSidebar }">
     <nav v-if="showSidebar" class="rail" aria-label="여행 메뉴">
-      <h1 class="wordmark">N-Joy<span>Trip</span></h1>
+      <h1 class="wordmark"><BrandLogo /></h1>
       <button
         v-for="menu in menus"
         :key="menu"
         type="button"
         class="rail-button"
+        :data-menu="menu"
         :aria-expanded="activeMenu === menu"
         aria-controls="menu-panel"
         @click="toggleMenu(menu)"
       >
-        <span :class="['rail-icon', menu.toLowerCase()]" aria-hidden="true"></span>
+        <span class="rail-icon-tile" aria-hidden="true">
+          <span :class="['rail-icon', menu.toLowerCase()]"></span>
+        </span>
         {{ menu }}
       </button>
       <div class="rail-footer">
         <button class="rail-button theme-button" type="button" :aria-label="`${themeAction}로 전환`" @click="toggleTheme">
-          <svg width="1.125em" height="1.125em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <template v-if="theme === 'dark'">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
-            </template>
-            <path v-else d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z" />
-          </svg>
+          <span class="rail-icon-tile" aria-hidden="true">
+            <svg width="1.125rem" height="1.125rem" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <template v-if="theme === 'dark'">
+                <circle cx="12" cy="12" r="4" />
+                <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+              </template>
+              <path v-else d="M20.8 14.2A9 9 0 0 1 9.8 3.2a9 9 0 1 0 11 11Z" />
+            </svg>
+          </span>
           <span>{{ themeAction }}</span>
         </button>
         <RouterLink
@@ -120,6 +126,7 @@ function toggleMenu(menu: PlannerMenu) {
   --accent-text: #194cac;
   --on-accent: #fff;
   --surface-hover: #edf2f6;
+  --rail-highlight: #f2f7ff;
   --surface-field: #f8fafd;
   --surface-disabled: #e9edf1;
   --text-disabled: #5b6573;
@@ -127,6 +134,11 @@ function toggleMenu(menu: PlannerMenu) {
   --danger-subtle: #fcecea;
   --success-text: #246041;
   --success-subtle: #e4f2e9;
+  --map-selection: #d91855;
+  --place-icon: #c2263c;
+  --plan-icon: #6aa62a;
+  --place-selection-fill: #fffdf7;
+  --place-selection-edge: #fbab01;
   --text-small: 0.875rem;
   --space-panel: 0.875rem;
   --radius-control: 0.625rem;
@@ -151,6 +163,7 @@ function toggleMenu(menu: PlannerMenu) {
   --accent-text: #b7ceff;
   --on-accent: #122542;
   --surface-hover: #303f51;
+  --rail-highlight: #3c5069;
   --surface-field: #17212e;
   --surface-disabled: #344355;
   --text-disabled: #bec8d6;
@@ -158,6 +171,9 @@ function toggleMenu(menu: PlannerMenu) {
   --danger-subtle: #502e31;
   --success-text: #a6e1ba;
   --success-subtle: #233f35;
+  --map-selection: #ff7aa3;
+  --place-icon: #ff8994;
+  --place-selection-fill: #3b3425;
   --panel-shadow: 0 10px 30px rgb(0 0 0 / 38%), 0 2px 5px rgb(0 0 0 / 24%);
 }
 
@@ -253,36 +269,49 @@ a { color: var(--accent-text); }
 
 .wordmark {
   margin: 0 0 0.625rem;
-  color: var(--text);
-  font-size: 0.95rem;
-  font-weight: 800;
-  line-height: 1.05;
-  text-align: center;
 }
 
-.wordmark span { display: block; margin-top: 0.15rem; color: var(--text-muted); font-size: 0.75rem; }
-
 .rail-button {
+  --rail-icon-color: var(--text);
   display: grid;
-  gap: 0.375rem;
+  align-content: center;
+  gap: 0.25rem;
   justify-items: center;
   min-height: 3.625rem;
   padding: 0.6rem 0.125rem;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
   font-size: var(--text-small);
-  font-weight: 650;
+  font-weight: 500;
 }
 
-.rail-button:hover, .rail-button[aria-expanded='true'] { background: var(--accent-subtle); color: var(--accent-text); }
+.rail-button[data-menu='Place'] { --rail-icon-color: var(--place-icon); }
+.rail-button[data-menu='Plan'] { --rail-icon-color: var(--plan-icon); }
 
-.rail-icon { position: relative; width: 1rem; height: 1rem; border: 1.5px solid currentColor; }
+.rail-button:hover {
+  background: var(--surface-hover);
+}
+
+.rail-button:active, .rail-button[aria-expanded='true'] {
+  background: var(--rail-highlight);
+  box-shadow: inset 0 0 0 1.5px var(--rail-icon-color);
+}
+
+.rail-icon-tile {
+  display: grid;
+  width: 1.875rem;
+  height: 1.875rem;
+  place-items: center;
+  color: var(--rail-icon-color);
+}
+
+.rail-icon { position: relative; width: 1rem; height: 1rem; border: 2px solid currentColor; }
 .rail-icon.place { width: 0.875rem; height: 0.875rem; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }
-.rail-icon.place::after { position: absolute; inset: 3px; border: 1px solid currentColor; border-radius: 50%; content: ''; }
+.rail-icon.place::after { position: absolute; inset: 2.5px; border: 1.5px solid currentColor; border-radius: 50%; content: ''; }
 .rail-icon.plan { border-radius: 0.2rem; }
-.rail-icon.plan::after { position: absolute; inset: 4px 0 0; border-top: 1.5px solid currentColor; content: ''; }
+.rail-icon.plan::after { position: absolute; inset: 4px 0 0; border-top: 2px solid currentColor; content: ''; }
 
 .rail-footer {
   display: flex;
@@ -301,10 +330,10 @@ a { color: var(--accent-text); }
   height: 2.75rem;
   place-items: center;
   padding: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent-subtle);
   border-radius: 50%;
-  background: var(--canvas);
-  color: var(--text-muted);
+  background: var(--accent-subtle);
+  color: var(--accent-text);
 }
 
 .profile-button { overflow: hidden; }
@@ -324,7 +353,7 @@ a { color: var(--accent-text); }
 }
 
 .profile-icon::before, .profile-icon::after {
-  border: 1.5px solid currentColor;
+  border: 2px solid currentColor;
   content: '';
 }
 

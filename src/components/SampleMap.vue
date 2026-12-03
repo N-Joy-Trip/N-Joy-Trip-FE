@@ -222,7 +222,7 @@ onBeforeUnmount(() => observer?.disconnect())
   white-space: nowrap;
 }
 
-.map-pin:hover, .map-pin[aria-expanded='true'] { border-color: var(--accent); }
+.map-pin:hover { border-color: var(--accent); }
 
 .map-pin--compact {
   display: grid;
@@ -235,7 +235,10 @@ onBeforeUnmount(() => observer?.disconnect())
 .map-pin--compact:is(:hover, :focus-visible, [aria-expanded='true'], .is-highlighted) { z-index: 3; }
 .map-pin.is-highlighted { border-color: var(--pin-color, var(--accent)); }
 .map-pin[aria-expanded='true'] {
-  box-shadow: 0 0 0 1px var(--accent), 0 3px 10px #274b6733;
+  z-index: 4;
+  border-color: var(--map-selection);
+  box-shadow: 0 0 0 1px var(--map-selection), 0 3px 10px #274b6733;
+  opacity: 1;
 }
 
 .map-pin--compact .pin-label {
@@ -259,6 +262,11 @@ onBeforeUnmount(() => observer?.disconnect())
   border: 2px solid var(--pin-color, var(--accent));
   border-radius: 50%;
   background: var(--accent-subtle);
+}
+
+.map-pin[aria-expanded='true'] .pin-dot {
+  border-color: var(--map-selection);
+  background: var(--map-selection);
 }
 
 .map-caption {

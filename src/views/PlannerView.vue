@@ -214,11 +214,11 @@ async function closeChat() {
 }
 
 .chat-launcher--secondary {
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
+  border: 1px solid var(--accent);
+  background: var(--accent-subtle);
   color: var(--accent-text);
 }
-.chat-launcher--secondary:hover { background: var(--surface-hover); }
+.chat-launcher--secondary:hover { color: var(--on-accent); }
 .chat-icon { position: relative; display: grid; width: 1.5rem; height: 1.2rem; place-items: center; border: 2px solid currentColor; border-radius: 0.45rem; }
 .chat-icon::after { position: absolute; bottom: -0.285rem; left: 0.25rem; width: 0.4rem; height: 0.4rem; transform: skewY(-40deg); border-bottom: 2px solid currentColor; border-left: 2px solid currentColor; background: inherit; content: ''; }
 .chat-icon span { width: 0.15rem; height: 0.15rem; border-radius: 50%; background: currentColor; box-shadow: -0.25rem 0 currentColor, 0.25rem 0 currentColor; }

@@ -3,6 +3,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import googleLogo from '../assets/google-g.png'
 import { demoLoginEnabled, useDemoSession } from '../auth/demoSession'
 import AccountLayout from '../components/AccountLayout.vue'
+import BrandLogo from '../components/BrandLogo.vue'
 
 const router = useRouter()
 const { signIn } = useDemoSession()
@@ -17,7 +18,7 @@ function login() {
 
 <template>
   <AccountLayout>
-    <p class="wordmark">N-Joy Trip</p>
+    <BrandLogo class="wordmark" />
     <h1>로그인</h1>
     <button
       class="google-button"
@@ -38,10 +39,8 @@ function login() {
 
 <style scoped>
 .wordmark {
-  margin: 0 0 0.5rem;
-  color: var(--text-muted);
-  font-size: var(--text-small);
-  font-weight: 750;
+  width: 8.5rem;
+  margin-bottom: 0.75rem;
 }
 
 h1 {

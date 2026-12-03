@@ -229,8 +229,8 @@ function clearSearch() {
 
 .place-result:hover { background: var(--surface-hover); }
 .place-result[aria-expanded='true'] {
-  background: var(--accent-subtle);
-  box-shadow: inset 3px 0 var(--accent);
+  background: var(--place-selection-fill);
+  box-shadow: inset 3px 0 var(--place-selection-edge);
 }
 .place-result:focus-visible { outline-offset: -3px; }
 
