@@ -1,90 +1,66 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
-import ChatPanel from './components/ChatPanel.vue'
-import SampleMap from './components/SampleMap.vue'
-import SidePanel from './components/SidePanel.vue'
+import { computed, ref } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { useDemoSession } from './auth/demoSession'
+import { plannerMenus as menus, type PlannerMenu } from './plannerMenus'
 
-const menus = ['Place', 'Plan'] as const
-const activeMenu = ref<(typeof menus)[number]>()
-const selectedPlace = ref<string>()
-const chatOpen = ref(false)
-const chatMounted = ref(false)
-const chatLauncher = useTemplateRef('chatLauncher')
+const route = useRoute()
+const router = useRouter()
+const { profile } = useDemoSession()
+const activeMenu = ref<PlannerMenu>()
+const showSidebar = computed(() => route.meta.hideSidebar !== true)
 
-function toggleMenu(menu: (typeof menus)[number]) {
+function closeMenu() {
+  activeMenu.value = undefined
+}
+
+const plannerBindings = computed(() =>
+  route.name === 'planner' ? { activeMenu: activeMenu.value, onCloseMenu: closeMenu } : {},
+)
+
+function toggleMenu(menu: PlannerMenu) {
+  if (route.name !== 'planner') {
+    activeMenu.value = menu
+    void router.push({ name: 'planner' })
+    return
+  }
+
   activeMenu.value = activeMenu.value === menu ? undefined : menu
-}
-
-function openChat() {
-  chatMounted.value = true
-  chatOpen.value = true
-}
-
-async function closeChat() {
-  chatOpen.value = false
-  await nextTick()
-  chatLauncher.value?.focus()
 }
 </script>
 
 <template>
-  <main
-    class="workspace"
-    :style="{ '--open-panel-count': Number(Boolean(activeMenu)) + Number(Boolean(selectedPlace)) }"
-  >
-    <SampleMap
-      :selected-place="selectedPlace"
-      details-panel-id="place-detail"
-      @select-place="selectedPlace = $event"
-    />
-
-    <nav class="rail" aria-label="여행 메뉴">
+  <div class="workspace" :class="{ 'workspace--without-sidebar': !showSidebar }">
+    <nav v-if="showSidebar" class="rail" aria-label="여행 메뉴">
       <h1 class="wordmark">N-Joy<span>Trip</span></h1>
       <button
         v-for="menu in menus"
         :key="menu"
         type="button"
         class="rail-button"
-        :aria-expanded="activeMenu === menu"
-        aria-controls="menu-panel"
+        :aria-expanded="route.name === 'planner' ? activeMenu === menu : undefined"
+        :aria-controls="route.name === 'planner' ? 'menu-panel' : undefined"
         @click="toggleMenu(menu)"
       >
         <span :class="['rail-icon', menu.toLowerCase()]" aria-hidden="true"></span>
         {{ menu }}
       </button>
+      <RouterLink
+        class="profile-button"
+        :to="{ name: profile ? 'my-page' : 'login' }"
+        :aria-label="profile ? '마이페이지' : '로그인'"
+      >
+        <img v-if="profile" class="profile-image" :src="profile.avatarUrl" alt="" />
+        <span v-else class="profile-icon" aria-hidden="true"></span>
+      </RouterLink>
     </nav>
 
-    <div v-show="activeMenu || selectedPlace" class="side-panels">
-      <SidePanel
-        v-show="activeMenu"
-        id="menu-panel"
-        :title="activeMenu ?? ''"
-        close-label="메뉴 패널 닫기"
-        @close="activeMenu = undefined"
-      />
-
-      <SidePanel
-        v-show="selectedPlace"
-        id="place-detail"
-        :title="selectedPlace ?? ''"
-        :inset="Boolean(activeMenu)"
-        close-label="장소 상세 닫기"
-        @close="selectedPlace = undefined"
-      />
-    </div>
-
-    <ChatPanel v-if="chatMounted" v-show="chatOpen" @close="closeChat" />
-    <button
-      v-show="!chatOpen"
-      ref="chatLauncher"
-      class="chat-launcher"
-      type="button"
-      aria-label="여행 채팅 열기"
-      @click="openChat"
-    >
-      <span class="chat-icon" aria-hidden="true"><span></span></span>
-    </button>
-  </main>
+    <RouterView v-slot="{ Component }">
+      <KeepAlive include="PlannerView">
+        <component :is="Component" v-bind="plannerBindings" />
+      </KeepAlive>
+    </RouterView>
+  </div>
 </template>
 
 <style>
@@ -139,22 +115,17 @@ button { cursor: pointer; }
 .workspace {
   --space-edge: clamp(0.5rem, 2vw, 1.5rem);
   --rail-width: clamp(3.5rem, 8vw, 5rem);
-  --panel-gap: 0.75rem;
-  --side-width: min(21rem, (100vw - var(--rail-width) - max(var(--space-edge), var(--panel-gap))) / 2);
-  --open-panel-gap: calc(var(--panel-gap) * max(0, var(--open-panel-count) - 1));
-  --left-overlay-width: calc(var(--rail-width) + var(--side-width) * var(--open-panel-count) + var(--open-panel-gap));
   position: relative;
   isolation: isolate;
   height: 100dvh;
   overflow: hidden;
 }
 
-.rail, .side-panels {
-  position: absolute;
-  z-index: 3;
-}
+.workspace--without-sidebar { --rail-width: 0px; }
 
 .rail {
+  position: absolute;
+  z-index: 3;
   inset: 0 auto 0 0;
   display: flex;
   flex-direction: column;
@@ -199,30 +170,42 @@ button { cursor: pointer; }
 .rail-icon.plan { border-radius: 0.2rem; }
 .rail-icon.plan::after { position: absolute; inset: 4px 0 0; border-top: 1.5px solid currentColor; content: ''; }
 
-.side-panels {
-  inset: 0 auto 0 var(--rail-width);
-  display: flex;
-  gap: var(--panel-gap);
-}
-
-.chat-launcher {
-  position: absolute;
-  z-index: 3;
-  right: var(--space-edge);
-  bottom: var(--space-edge);
+.profile-button {
   display: grid;
-  width: 3.5rem;
-  height: 3.5rem;
+  flex: 0 0 auto;
+  align-self: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-block: auto 0.75rem;
   place-items: center;
-  border: 0;
+  padding: 0;
+  border: 1px solid var(--border);
   border-radius: 50%;
-  background: var(--accent);
-  color: white;
-  box-shadow: 0 6px 18px #1645a54d;
+  background: #f3f6fa;
+  color: #40546c;
 }
 
-.chat-launcher:hover { background: #174dbb; }
-.chat-icon { position: relative; display: grid; width: 1.5rem; height: 1.2rem; place-items: center; border: 2px solid currentColor; border-radius: 0.45rem; }
-.chat-icon::after { position: absolute; bottom: -0.285rem; left: 0.25rem; width: 0.4rem; height: 0.4rem; transform: skewY(-40deg); border-bottom: 2px solid currentColor; border-left: 2px solid currentColor; background: inherit; content: ''; }
-.chat-icon span { width: 0.15rem; height: 0.15rem; border-radius: 50%; background: currentColor; box-shadow: -0.25rem 0 currentColor, 0.25rem 0 currentColor; }
+.profile-button { overflow: hidden; }
+.profile-button:hover, .profile-button[aria-current='page'] { border-color: var(--accent); }
+
+.profile-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.profile-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+}
+
+.profile-icon::before, .profile-icon::after {
+  border: 1.5px solid currentColor;
+  content: '';
+}
+
+.profile-icon::before { width: 0.5rem; height: 0.5rem; border-radius: 50%; }
+.profile-icon::after { width: 1rem; height: 0.5rem; border-radius: 0.5rem 0.5rem 0.15rem 0.15rem; }
 </style>
