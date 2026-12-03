@@ -11,14 +11,11 @@ const draft = ref('')
 const panel = useTemplateRef('panel')
 const handle = useTemplateRef('handle')
 const history = useTemplateRef('history')
-const height = defineModel<number>('height')
+const height = ref<number>()
 let drag: { pointerId: number; startY: number; startHeight: number } | undefined
 
 function setHeight(requested: number) {
-  const workspace = panel.value?.parentElement
-  if (!workspace) return
-
-  height.value = Math.min(workspace.clientHeight, Math.max(0, requested))
+  height.value = Math.min(window.innerHeight, Math.max(0, requested))
 }
 
 function startDrag(event: PointerEvent) {
@@ -71,6 +68,7 @@ async function sendMessage() {
     id="chat-panel"
     ref="panel"
     class="chat-panel"
+    :style="height === undefined ? undefined : { '--chat-height': `${height}px` }"
     aria-labelledby="chat-title"
   >
     <div
@@ -114,7 +112,7 @@ async function sendMessage() {
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   width: min(26rem, calc(100% - 2 * var(--space-edge)));
-  height: var(--chat-panel-height);
+  height: clamp(min(15rem, 60dvh), var(--chat-height, 15rem), 60dvh);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 1rem;

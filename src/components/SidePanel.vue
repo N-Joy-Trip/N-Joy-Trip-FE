@@ -1,0 +1,56 @@
+<script setup lang="ts">
+import { useId } from 'vue'
+
+defineProps<{
+  title: string
+  closeLabel: string
+  inset?: boolean
+}>()
+
+const emit = defineEmits<{ close: [] }>()
+const titleId = useId()
+</script>
+
+<template>
+  <aside class="side-panel" :class="{ 'side-panel--inset': inset }" :aria-labelledby="titleId">
+    <header>
+      <h2 :id="titleId">{{ title }}</h2>
+      <button class="close-button" type="button" :aria-label="closeLabel" @click="emit('close')">
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+    <slot />
+  </aside>
+</template>
+
+<style scoped>
+.side-panel {
+  width: var(--side-width);
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.side-panel--inset {
+  margin-block: var(--panel-gap);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.75rem;
+  border-bottom: 1px solid var(--border);
+}
+
+h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+</style>
