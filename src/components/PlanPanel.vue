@@ -7,7 +7,12 @@ import type { Place } from '../places/demoPlaces'
 import type { PlanCalendar, PlanEntry, TravelDates } from '../trips/tripPlan'
 import PlanPlaceCard from './PlanPlaceCard.vue'
 
-const props = defineProps<{ calendar: PlanCalendar; detailsPanelId: string; selectedPlaceId?: string }>()
+const props = defineProps<{
+  calendar: PlanCalendar
+  scrollContainer: HTMLElement | null
+  detailsPanelId: string
+  selectedPlaceId?: string
+}>()
 const emit = defineEmits<{
   'save-note': [entryId: string, note: string]
   'move-entry': [entryId: string, date: string, beforeEntryId?: string]
@@ -79,7 +84,7 @@ function positionAtPoint(x: number, y: number) {
 
 function scrollNearEdge() {
   scrollFrame = 0
-  const scroller = panel.value?.parentElement
+  const scroller = props.scrollContainer
   if (!scroller || !pointer) return
 
   const bounds = scroller.getBoundingClientRect()

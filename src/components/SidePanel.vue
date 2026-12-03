@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useId } from 'vue'
+import { useId, useTemplateRef } from 'vue'
 
 defineProps<{
   title: string
@@ -10,10 +10,12 @@ defineProps<{
 
 const emit = defineEmits<{ close: [] }>()
 const titleId = useId()
+const panel = useTemplateRef('panel')
 </script>
 
 <template>
   <aside
+    ref="panel"
     class="side-panel"
     :class="{ 'side-panel--inset': inset, 'side-panel--fixed-header': fixedHeader }"
     :aria-labelledby="titleId"
@@ -24,7 +26,7 @@ const titleId = useId()
         <span aria-hidden="true">×</span>
       </button>
     </header>
-    <slot />
+    <slot :scroll-container="fixedHeader ? null : panel" />
   </aside>
 </template>
 

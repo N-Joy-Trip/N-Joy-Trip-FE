@@ -105,6 +105,7 @@ async function closeChat() {
 
     <div v-show="activeMenu || selectedPlace" class="side-panels">
       <SidePanel
+        v-slot="{ scrollContainer }"
         v-show="activeMenu"
         id="menu-panel"
         :title="activeMenu ?? ''"
@@ -126,6 +127,7 @@ async function closeChat() {
           v-model:title="planTitle"
           v-model:dates="travelDates"
           :calendar="planCalendar"
+          :scroll-container="scrollContainer"
           :selected-place-id="selectedPlace?.id"
           details-panel-id="place-detail"
           @save-note="savePlanNote"
