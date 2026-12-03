@@ -103,8 +103,6 @@ async function closeChat() {
       @select-place="selectedPlace = $event"
     />
 
-    <h2 v-if="planTitle.trim()" class="trip-title">{{ planTitle }}</h2>
-
     <div v-show="activeMenu || selectedPlace" class="side-panels">
       <SidePanel
         v-show="activeMenu"
@@ -191,20 +189,6 @@ async function closeChat() {
   inset: 0 auto 0 var(--rail-width);
   display: flex;
   gap: var(--panel-gap);
-}
-
-.trip-title {
-  position: absolute;
-  top: var(--space-edge);
-  right: var(--space-edge);
-  max-width: min(40vw, 20rem);
-  margin: 0;
-  padding: 0.625rem 0.875rem;
-  border-radius: 0.625rem;
-  background: var(--surface);
-  box-shadow: var(--panel-shadow);
-  font-size: 1rem;
-  overflow-wrap: anywhere;
 }
 
 .chat-launcher {
