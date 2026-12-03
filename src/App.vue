@@ -30,8 +30,10 @@ async function closeChat() {
 <template>
   <main
     class="workspace"
-    :class="{ 'with-chat': chatOpen }"
-    :style="chatHeight === undefined ? undefined : { '--chat-height': `${chatHeight}px` }"
+    :style="{
+      '--open-panel-count': (activeMenu ? 1 : 0) + (detailOpen ? 1 : 0),
+      '--chat-height': chatHeight === undefined ? undefined : `${chatHeight}px`,
+    }"
   >
     <section class="map" aria-label="샘플 지도">
       <div class="map-art">
@@ -66,23 +68,31 @@ async function closeChat() {
       </button>
     </nav>
 
-    <aside v-show="activeMenu" id="menu-panel" class="side-panel menu-panel" aria-labelledby="menu-title">
-      <header>
-        <h2 id="menu-title">{{ activeMenu }}</h2>
-        <button class="close-button" type="button" aria-label="메뉴 패널 닫기" @click="activeMenu = undefined">
-          <span aria-hidden="true">×</span>
-        </button>
-      </header>
-    </aside>
+    <div v-show="activeMenu || detailOpen" class="side-panels">
+      <aside v-show="activeMenu" id="menu-panel" class="side-panel" aria-labelledby="menu-title">
+        <header>
+          <h2 id="menu-title">{{ activeMenu }}</h2>
+          <button class="close-button" type="button" aria-label="메뉴 패널 닫기" @click="activeMenu = undefined">
+            <span aria-hidden="true">×</span>
+          </button>
+        </header>
+      </aside>
 
-    <aside v-show="detailOpen" id="place-detail" class="side-panel detail-panel" aria-labelledby="detail-title">
-      <header>
-        <h2 id="detail-title">아침고요수목원</h2>
-        <button class="close-button" type="button" aria-label="장소 상세 닫기" @click="detailOpen = false">
-          <span aria-hidden="true">×</span>
-        </button>
-      </header>
-    </aside>
+      <aside
+        v-show="detailOpen"
+        id="place-detail"
+        class="side-panel"
+        :class="{ 'side-panel--extended': activeMenu }"
+        aria-labelledby="detail-title"
+      >
+        <header>
+          <h2 id="detail-title">아침고요수목원</h2>
+          <button class="close-button" type="button" aria-label="장소 상세 닫기" @click="detailOpen = false">
+            <span aria-hidden="true">×</span>
+          </button>
+        </header>
+      </aside>
+    </div>
 
     <ChatPanel v-if="chatMounted" v-show="chatOpen" v-model:height="chatHeight" @close="closeChat" />
     <button
@@ -150,8 +160,10 @@ button { cursor: pointer; }
 .workspace {
   --space-edge: clamp(0.5rem, 2vw, 1.5rem);
   --rail-width: clamp(3.5rem, 8vw, 5rem);
-  --menu-start: calc(var(--rail-width) + var(--space-edge) * 2);
-  --side-width: min(21rem, (100% - var(--menu-start) - var(--space-edge)) / 2);
+  --panel-gap: 0.75rem;
+  --side-width: min(21rem, (100vw - var(--rail-width) - max(var(--space-edge), var(--panel-gap))) / 2);
+  --open-panel-gap: calc(var(--panel-gap) * max(0, var(--open-panel-count) - 1));
+  --left-overlay-width: calc(var(--rail-width) + var(--side-width) * var(--open-panel-count) + var(--open-panel-gap));
   --chat-panel-height: clamp(min(15rem, 60dvh), var(--chat-height, 15rem), 60dvh);
   position: relative;
   isolation: isolate;
@@ -204,7 +216,7 @@ button { cursor: pointer; }
 .map-caption {
   position: absolute;
   bottom: var(--space-edge);
-  left: var(--space-edge);
+  left: calc(var(--left-overlay-width) + var(--space-edge));
   margin: 0;
   padding: 0.35rem 0.6rem;
   border-radius: 0.375rem;
@@ -213,23 +225,21 @@ button { cursor: pointer; }
   font-size: 0.75rem;
 }
 
-.rail, .side-panel {
+.rail, .side-panels {
   position: absolute;
   z-index: 3;
-  top: var(--space-edge);
-  border: 1px solid var(--border);
-  border-radius: 0.875rem;
-  background: var(--surface);
-  box-shadow: var(--panel-shadow);
 }
 
 .rail {
-  left: var(--space-edge);
+  inset: 0 auto 0 0;
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
   width: var(--rail-width);
   padding: 0.75rem 0.375rem 0.5rem;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
 }
 
 .wordmark {
@@ -265,14 +275,25 @@ button { cursor: pointer; }
 .rail-icon.plan { border-radius: 0.2rem; }
 .rail-icon.plan::after { position: absolute; inset: 4px 0 0; border-top: 1.5px solid currentColor; content: ''; }
 
-.side-panel {
-  bottom: max(5.5rem, calc(var(--space-edge) + 3.75rem));
-  width: var(--side-width);
-  overflow: auto;
+.side-panels {
+  inset: 0 auto 0 var(--rail-width);
+  display: flex;
+  gap: var(--panel-gap);
 }
 
-.menu-panel { left: var(--menu-start); }
-.detail-panel { right: var(--space-edge); }
+.side-panel {
+  width: var(--side-width);
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.side-panel--extended {
+  margin-block: var(--panel-gap);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+}
 
 .side-panel header {
   display: flex;
@@ -285,12 +306,6 @@ button { cursor: pointer; }
 }
 
 .side-panel h2 { margin: 0; font-size: 1rem; overflow-wrap: anywhere; }
-
-@media (max-width: 104rem) {
-  .with-chat .side-panel {
-    bottom: calc(var(--chat-panel-height) + var(--space-edge) + 0.75rem);
-  }
-}
 
 .chat-launcher {
   position: absolute;

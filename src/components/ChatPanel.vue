@@ -108,7 +108,7 @@ async function sendMessage() {
 <style scoped>
 .chat-panel {
   position: absolute;
-  z-index: 2;
+  z-index: 4;
   bottom: var(--space-edge);
   left: 50%;
   display: grid;
