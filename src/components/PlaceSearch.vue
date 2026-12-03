@@ -1,0 +1,169 @@
+<script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { placeCategories, type Place, type PlaceCategory } from '../places/demoPlaces'
+import PlacePhoto from './PlacePhoto.vue'
+
+defineProps<{ places: readonly Place[]; selectedPlaceId?: string; detailsPanelId: string }>()
+const emit = defineEmits<{ 'select-place': [place: Place] }>()
+const query = defineModel<string>('query', { required: true })
+const category = defineModel<PlaceCategory>('category')
+const searchInput = useTemplateRef('searchInput')
+
+function clearSearch() {
+  query.value = ''
+  searchInput.value?.focus()
+}
+</script>
+
+<template>
+  <section class="place-search" aria-label="장소 검색과 결과">
+    <div class="search-controls">
+      <form class="search-field" role="search" @submit.prevent>
+        <span class="search-icon" aria-hidden="true"></span>
+        <label for="place-query" class="sr-only">장소 검색</label>
+        <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="장소를 검색해 보세요" />
+        <button v-if="query" type="button" class="close-button" aria-label="검색어 지우기" @click="clearSearch">
+          <span aria-hidden="true">×</span>
+        </button>
+      </form>
+
+      <div class="categories" role="group" aria-label="장소 유형">
+        <button
+          v-for="option in placeCategories"
+          :key="option"
+          class="category"
+          type="button"
+          :aria-pressed="category === option"
+          @click="category = category === option ? undefined : option"
+        >
+          {{ option }}
+        </button>
+      </div>
+      <p class="result-count" role="status">현재 지도에서 {{ places.length }}곳</p>
+    </div>
+
+    <ul v-if="places.length" class="results">
+      <li v-for="place in places" :key="place.id">
+        <button
+          class="place-result"
+          type="button"
+          :aria-expanded="selectedPlaceId === place.id"
+          :aria-controls="detailsPanelId"
+          @click="emit('select-place', place)"
+        >
+          <span class="result-heading">
+            <strong>{{ place.name }}</strong>
+            <span>{{ place.category }}</span>
+          </span>
+          <span v-if="place.description" class="description">{{ place.description }}</span>
+          <span class="area">{{ place.area }}</span>
+          <PlacePhoto class="result-photo" :index="place.photoIndex" />
+        </button>
+      </li>
+    </ul>
+    <p v-else class="empty">현재 지도에서 조건에 맞는 장소를 찾지 못했어요.</p>
+  </section>
+</template>
+
+<style scoped>
+.search-controls {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  padding: 0.875rem 0.875rem 0.625rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.search-field {
+  display: flex;
+  min-height: 2.875rem;
+  align-items: center;
+  gap: 0.65rem;
+  padding-inline: 0.75rem 0.375rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  background: #f8fafd;
+  color: #40546c;
+}
+
+.search-field:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.search-icon {
+  position: relative;
+  flex: 0 0 0.825rem;
+  height: 0.825rem;
+  margin-right: 0.15rem;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.search-icon::after {
+  position: absolute;
+  right: -0.27rem;
+  bottom: -0.125rem;
+  width: 0.4rem;
+  height: 1.5px;
+  transform: rotate(45deg);
+  background: currentColor;
+  content: '';
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: #172538;
+}
+
+.search-field input::-webkit-search-cancel-button { display: none; }
+
+.categories { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.75rem; }
+
+.category {
+  min-height: 2rem;
+  padding: 0.2rem 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  background: var(--surface);
+  color: #40546c;
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+
+.category:hover { border-color: #91a9c6; }
+.category[aria-pressed='true'] { border-color: #a1bded; background: #eaf2ff; color: #194cac; font-weight: 700; }
+.result-count { margin: 0.75rem 0 0; color: #536476; font-size: 0.875rem; }
+
+.results { margin: 0; padding: 0; list-style: none; }
+.results li + li { border-top: 1px solid var(--border); }
+
+.place-result {
+  display: grid;
+  width: 100%;
+  gap: 0.375rem;
+  padding: 0.875rem;
+  border: 0;
+  background: var(--surface);
+  color: inherit;
+  text-align: start;
+}
+
+.place-result:hover, .place-result[aria-expanded='true'] { background: #f1f6ff; }
+.place-result:focus-visible { outline-offset: -3px; }
+
+.result-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
+.result-heading strong { color: #194cac; overflow-wrap: anywhere; }
+.result-heading > span, .area { color: #536476; font-size: 0.875rem; }
+.description { font-size: 0.9375rem; line-height: 1.5; }
+
+.result-photo { margin-top: 0.375rem; }
+.empty { margin: 0; padding: 1.25rem 0.875rem; color: #536476; line-height: 1.55; }
+</style>
