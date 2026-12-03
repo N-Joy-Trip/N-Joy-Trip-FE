@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef } from 'vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import PlaceDetail from '../components/PlaceDetail.vue'
 import PlaceSearch from '../components/PlaceSearch.vue'
@@ -8,30 +8,70 @@ import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
 import { findPlacesInBounds, garden, type MapBounds, type Place, type PlaceCategory } from '../places/demoPlaces'
 import type { Trip } from '../trips/demoTrips'
+import { getPlanCalendar, makeInitialPlan } from '../trips/tripPlan'
 
+const PlanPanel = defineAsyncComponent(() => import('../components/PlanPanel.vue'))
 const props = defineProps<{ activeMenu?: PlannerMenu; trip?: Trip }>()
 const emit = defineEmits<{ 'close-menu': [] }>()
 
+const initialPlan = makeInitialPlan(props.trip)
+const planTitle = ref(props.trip?.title ?? '')
+const travelDates = ref(initialPlan.dates)
+const planEntries = ref(initialPlan.entries)
+const planCalendar = computed(() => getPlanCalendar(travelDates.value, planEntries.value))
+const highlightedDate = ref<string>()
 const selectedPlace = ref<Place>()
-const placesWithoutDates = ref<Place[]>([])
 const query = ref('')
 const category = ref<PlaceCategory>()
 const mapBounds = ref<MapBounds>()
 const searchResults = computed(() =>
   mapBounds.value ? findPlacesInBounds(mapBounds.value, query.value, category.value) : [],
 )
-const mapPlaces = computed(() => props.activeMenu === 'Place' ? searchResults.value : [selectedPlace.value ?? garden])
+const mapRoutes = computed(() => props.activeMenu === 'Place' ? [] : planCalendar.value.sections.flatMap(({ day, entries }) =>
+  day && entries.length ? [{ date: day.date, places: entries.map((entry) => entry.place) }] : [],
+))
+const mapPlaces = computed(() => {
+  if (props.activeMenu === 'Place') return searchResults.value
+
+  const places = new Map(planEntries.value.map(({ place }) => [place.id, place]))
+  if (selectedPlace.value) places.set(selectedPlace.value.id, selectedPlace.value)
+  return places.size ? [...places.values()] : [garden]
+})
 const chatOpen = ref(false)
 const chatMounted = ref(false)
 const chatLauncher = useTemplateRef('chatLauncher')
 
 function isInPlan(place: Place) {
-  return placesWithoutDates.value.some((entry) => entry.id === place.id) ||
-    (props.trip?.itinerary.some((day) => day.places.includes(place.name)) ?? false)
+  return planEntries.value.some((entry) => entry.place.id === place.id)
 }
 
 function addToPlan(place: Place) {
-  if (!isInPlan(place)) placesWithoutDates.value.push(place)
+  if (!isInPlan(place)) planEntries.value.push({ id: place.id, place, note: '' })
+}
+
+function savePlanNote(entryId: string, note: string) {
+  const entry = planEntries.value.find((item) => item.id === entryId)
+  if (entry) entry.note = note
+}
+
+function removePlanEntry(entryId: string) {
+  planEntries.value = planEntries.value.filter((entry) => entry.id !== entryId)
+}
+
+function movePlanEntry(entryId: string, date: string, beforeEntryId?: string) {
+  const dates = travelDates.value
+  if (!dates || date < dates[0] || date > dates[1]) return
+
+  const entries = planEntries.value
+  const index = entries.findIndex((entry) => entry.id === entryId)
+  const entry = entries[index]
+  if (!entry) return
+
+  const beforeIndex = beforeEntryId ? entries.findIndex((item) => item.id === beforeEntryId && item.date === date) : entries.length
+  if (beforeIndex < 0 || beforeIndex === index) return
+
+  entries.splice(index, 1)
+  entries.splice(beforeIndex > index ? beforeIndex - 1 : beforeIndex, 0, { ...entry, date })
 }
 
 function openChat() {
@@ -53,14 +93,17 @@ async function closeChat() {
   >
     <SampleMap
       :places="mapPlaces"
+      :routes="mapRoutes"
       :selected-place="selectedPlace"
-      :compact-markers="activeMenu === 'Place'"
+      :compact-markers="activeMenu === 'Place' || mapPlaces.length > 1"
+      :focus-selected="activeMenu === 'Place'"
+      :highlighted-date="activeMenu === 'Plan' ? highlightedDate : undefined"
       details-panel-id="place-detail"
       @bounds-change="mapBounds = $event"
       @select-place="selectedPlace = $event"
     />
 
-    <h2 v-if="trip" class="trip-title">{{ trip.title }}</h2>
+    <h2 v-if="planTitle.trim()" class="trip-title">{{ planTitle }}</h2>
 
     <div v-show="activeMenu || selectedPlace" class="side-panels">
       <SidePanel
@@ -80,20 +123,19 @@ async function closeChat() {
           details-panel-id="place-detail"
           @select-place="selectedPlace = $event"
         />
-        <div v-else-if="activeMenu === 'Plan' && (trip || placesWithoutDates.length)" class="itinerary">
-          <section v-for="day in trip?.itinerary" :key="day.date">
-            <h3><time :datetime="day.date">{{ day.label }}</time></h3>
-            <ol>
-              <li v-for="place in day.places" :key="place">{{ place }}</li>
-            </ol>
-          </section>
-          <section v-if="placesWithoutDates.length">
-            <h3>날짜 미지정</h3>
-            <ul>
-              <li v-for="place in placesWithoutDates" :key="place.id">{{ place.name }}</li>
-            </ul>
-          </section>
-        </div>
+        <PlanPanel
+          v-else-if="activeMenu === 'Plan'"
+          v-model:title="planTitle"
+          v-model:dates="travelDates"
+          :calendar="planCalendar"
+          :selected-place-id="selectedPlace?.id"
+          details-panel-id="place-detail"
+          @save-note="savePlanNote"
+          @move-entry="movePlanEntry"
+          @remove-entry="removePlanEntry"
+          @open-details="selectedPlace = $event"
+          @highlight-day="highlightedDate = $event"
+        />
       </SidePanel>
 
       <SidePanel
@@ -155,18 +197,15 @@ async function closeChat() {
   position: absolute;
   top: var(--space-edge);
   right: var(--space-edge);
+  max-width: min(40vw, 20rem);
   margin: 0;
   padding: 0.625rem 0.875rem;
   border-radius: 0.625rem;
   background: var(--surface);
   box-shadow: var(--panel-shadow);
   font-size: 1rem;
+  overflow-wrap: anywhere;
 }
-
-.itinerary { display: grid; gap: 1rem; padding: 1rem; }
-.itinerary h3 { margin: 0 0 0.5rem; font-size: 1rem; }
-.itinerary :is(ol, ul) { margin: 0; padding-inline-start: 1.25rem; }
-.itinerary li { padding-block: 0.25rem; }
 
 .chat-launcher {
   position: absolute;

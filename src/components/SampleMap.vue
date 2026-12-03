@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { onActivated, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
+import { computed, onActivated, onBeforeUnmount, onMounted, useTemplateRef, watch } from 'vue'
 import sampleMap from '../assets/sample-map.webp'
 import type { MapBounds, Place } from '../places/demoPlaces'
 
 const props = defineProps<{
   places: readonly Place[]
+  routes?: readonly { date: string; places: readonly Place[] }[]
+  highlightedDate?: string
   selectedPlace?: Place
   detailsPanelId?: string
   compactMarkers?: boolean
+  focusSelected?: boolean
 }>()
 const emit = defineEmits<{
   'select-place': [place: Place]
@@ -17,6 +20,32 @@ const emit = defineEmits<{
 const art = useTemplateRef('art')
 const viewport = useTemplateRef('viewport')
 let observer: ResizeObserver | undefined
+const dayColors = ['#2158b7', '#a03570', '#077964', '#92551e']
+const routes = computed(() => (props.routes ?? []).map((route, index) => ({
+  ...route,
+  color: dayColors[index % dayColors.length],
+  segments: route.places.slice(1).flatMap((to, index) => {
+    const from = route.places[index]
+    if (!from) return []
+
+    // The sample map image has a width-to-height ratio of 8:5.
+    const dx = to.x - from.x
+    const dy = (to.y - from.y) * 0.625
+    if (dx === 0 && dy === 0) return []
+
+    return [{
+      x: from.x,
+      y: from.y,
+      length: Math.hypot(dx, dy),
+      angle: Math.atan2(dy, dx),
+    }]
+  }),
+})))
+const highlightedRoute = computed(() => routes.value.find((route) => route.date === props.highlightedDate))
+const highlightedPlaces = computed(() => new Set(highlightedRoute.value?.places.map((place) => place.id)))
+const markerColors = computed(() => new Map(routes.value.flatMap((route) =>
+  route.places.map((place) => [place.id, route.color] as const),
+)))
 
 function reportBounds() {
   const map = art.value?.getBoundingClientRect()
@@ -39,7 +68,7 @@ onMounted(() => {
   reportBounds()
 })
 onActivated(reportBounds)
-watch(() => [props.selectedPlace?.id, props.compactMarkers], reportBounds, { flush: 'post' })
+watch(() => [props.selectedPlace?.id, props.focusSelected], reportBounds, { flush: 'post' })
 onBeforeUnmount(() => observer?.disconnect())
 </script>
 
@@ -49,17 +78,47 @@ onBeforeUnmount(() => observer?.disconnect())
     <div
       ref="art"
       class="map-art"
-      :class="{ 'map-art--focused': compactMarkers && selectedPlace }"
+      :class="{ 'map-art--focused': focusSelected && selectedPlace }"
       :style="selectedPlace ? { '--place-x': selectedPlace.x } : undefined"
     >
       <img :src="sampleMap" alt="" />
+      <div
+        v-for="route in routes"
+        :key="route.date"
+        class="map-route"
+        :class="{ 'is-dimmed': highlightedRoute && route !== highlightedRoute, 'is-highlighted': route === highlightedRoute }"
+        :style="{ '--route-color': route.color }"
+        aria-hidden="true"
+      >
+        <span
+          v-for="(segment, index) in route.segments"
+          :key="index"
+          class="route-segment"
+          :style="{
+            left: segment.x * 100 + '%',
+            top: segment.y * 100 + '%',
+            width: segment.length * 100 + '%',
+            transform: 'rotate(' + segment.angle + 'rad)',
+          }"
+        >
+          <span class="route-arrow"></span>
+        </span>
+      </div>
       <button
         v-for="place in places"
         :key="place.id"
         type="button"
         class="map-pin"
-        :class="{ 'map-pin--compact': compactMarkers }"
-        :style="{ left: `${place.x * 100}%`, top: `${place.y * 100}%` }"
+        :class="{
+          'map-pin--compact': compactMarkers,
+          'is-dimmed': highlightedRoute && !highlightedPlaces.has(place.id),
+          'is-highlighted': highlightedPlaces.has(place.id),
+        }"
+        :style="{
+          left: `${place.x * 100}%`,
+          top: `${place.y * 100}%`,
+          '--pin-color': highlightedPlaces.has(place.id) ? highlightedRoute?.color : markerColors.get(place.id),
+        }"
         :aria-label="place.name"
         :aria-expanded="selectedPlace?.id === place.id"
         :aria-controls="detailsPanelId"
@@ -98,8 +157,39 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .map-art img { display: block; width: 100%; height: 100%; }
 
+.map-route {
+  position: absolute;
+  inset: 0;
+  color: var(--route-color);
+  pointer-events: none;
+}
+
+.map-route.is-highlighted { z-index: 1; }
+
+.route-segment {
+  position: absolute;
+  border-top: 2px dashed currentColor;
+  transform-origin: 0 0;
+}
+
+.map-route.is-highlighted .route-segment { border-top-width: 3px; }
+
+.route-arrow {
+  position: absolute;
+  top: -1px;
+  right: min(1.25rem, 25%);
+  width: 0.5rem;
+  height: 0.5rem;
+  transform: translateY(-50%) rotate(45deg);
+  border-top: 2px solid currentColor;
+  border-right: 2px solid currentColor;
+}
+
+.is-dimmed { opacity: 0.25; }
+
 .map-pin {
   position: absolute;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 0.45rem;
@@ -125,7 +215,8 @@ onBeforeUnmount(() => observer?.disconnect())
   padding: 0;
 }
 
-.map-pin--compact:hover, .map-pin--compact:focus-visible, .map-pin--compact[aria-expanded='true'] { z-index: 1; }
+.map-pin--compact:is(:hover, :focus-visible, [aria-expanded='true'], .is-highlighted) { z-index: 3; }
+.map-pin.is-highlighted { border-color: var(--pin-color, var(--accent)); }
 
 .map-pin--compact .pin-label {
   position: absolute;
@@ -140,12 +231,12 @@ onBeforeUnmount(() => observer?.disconnect())
   pointer-events: none;
 }
 
-.map-pin--compact:is(:hover, :focus-visible, [aria-expanded='true']) .pin-label { visibility: visible; }
+.map-pin--compact:is(:hover, :focus-visible, [aria-expanded='true'], .is-highlighted) .pin-label { visibility: visible; }
 
 .pin-dot {
   width: 0.7rem;
   height: 0.7rem;
-  border: 2px solid var(--accent);
+  border: 2px solid var(--pin-color, var(--accent));
   border-radius: 50%;
   background: #eaf2ff;
 }

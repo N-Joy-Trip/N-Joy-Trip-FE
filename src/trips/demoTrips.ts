@@ -1,3 +1,5 @@
+import { garden, type Place } from '../places/demoPlaces'
+
 export interface ChatMessage {
   id: number
   role: 'user' | 'assistant'
@@ -10,8 +12,23 @@ export interface Trip {
   destination: string
   dateLabel: string
   status: 'draft' | 'complete'
-  itinerary: { date: string; label: string; places: string[] }[]
+  itinerary: { date: string; places: Place[] }[]
   messages: ChatMessage[]
+}
+
+const cheongpyeongLake: Place = {
+  id: 'cheongpyeong-lake', name: '청평호', category: '관광지', area: '경기도 가평군 청평면 일대',
+  photoIndex: 7, x: 0.76, y: 0.67,
+}
+
+const riversideCafes: Place = {
+  id: 'riverside-cafes', name: '북한강 카페 거리', category: '음식점', area: '경기도 가평군 청평면 일대',
+  photoIndex: 4, x: 0.62, y: 0.68,
+}
+
+const homyeongsan: Place = {
+  id: 'homyeongsan', name: '호명산', category: '관광지', area: '경기도 가평군 청평면 일대',
+  photoIndex: 7, x: 0.81, y: 0.56,
 }
 
 export const defaultChatHistory: ChatMessage[] = [
@@ -27,8 +44,11 @@ export const demoTrips: Trip[] = [
     dateLabel: '2026. 12. 19. – 12. 20.',
     status: 'draft',
     itinerary: [
-      { date: '2026-12-19', label: '12월 19일', places: ['아침고요수목원', '북한강 카페 거리'] },
-      { date: '2026-12-20', label: '12월 20일', places: ['청평호'] },
+      {
+        date: '2026-12-19',
+        places: [garden, riversideCafes],
+      },
+      { date: '2026-12-20', places: [cheongpyeongLake] },
     ],
     messages: [
       { id: 1, role: 'user', text: '가평에서 겨울 풍경을 보며 산책하고 싶어.' },
@@ -42,7 +62,10 @@ export const demoTrips: Trip[] = [
     dateLabel: '2026. 10. 17.',
     status: 'complete',
     itinerary: [
-      { date: '2026-10-17', label: '10월 17일', places: ['청평호', '호명산'] },
+      {
+        date: '2026-10-17',
+        places: [cheongpyeongLake, homyeongsan],
+      },
     ],
     messages: [
       { id: 1, role: 'user', text: '북한강 근처에서 단풍을 볼 수 있는 당일치기 코스를 찾고 있어.' },
