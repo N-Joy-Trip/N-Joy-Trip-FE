@@ -1,0 +1,203 @@
+<script setup lang="ts">
+import { nextTick, ref, useTemplateRef } from 'vue'
+
+const emit = defineEmits<{ close: [] }>()
+
+const messages = ref([
+  { id: 1, role: 'user', text: '서울 근교로 여유롭게 다녀올 곳을 찾고 있어.' },
+  { id: 2, role: 'assistant', text: '가평은 어떠세요? 아침고요수목원에서 산책하고 북한강 근처 카페에 들를 수 있어요.' },
+])
+const draft = ref('')
+const panel = useTemplateRef('panel')
+const handle = useTemplateRef('handle')
+const history = useTemplateRef('history')
+const height = defineModel<number>('height')
+let drag: { pointerId: number; startY: number; startHeight: number } | undefined
+
+function setHeight(requested: number) {
+  const workspace = panel.value?.parentElement
+  if (!workspace) return
+
+  height.value = Math.min(workspace.clientHeight, Math.max(0, requested))
+}
+
+function startDrag(event: PointerEvent) {
+  if (event.button !== 0 || !panel.value || !handle.value) return
+
+  drag = {
+    pointerId: event.pointerId,
+    startY: event.clientY,
+    startHeight: panel.value.getBoundingClientRect().height,
+  }
+  handle.value.setPointerCapture(event.pointerId)
+}
+
+function resize(event: PointerEvent) {
+  if (drag?.pointerId !== event.pointerId) return
+  setHeight(drag.startHeight + drag.startY - event.clientY)
+}
+
+function stopDrag(event: PointerEvent) {
+  if (drag?.pointerId === event.pointerId) drag = undefined
+}
+
+function resizeWithKeyboard(event: KeyboardEvent) {
+  if (!panel.value) return
+
+  const current = panel.value.getBoundingClientRect().height
+  switch (event.key) {
+    case 'ArrowUp': setHeight(current + 32); break
+    case 'ArrowDown': setHeight(current - 32); break
+    case 'Home': setHeight(0); break
+    case 'End': setHeight(Infinity); break
+    default: return
+  }
+  event.preventDefault()
+}
+
+async function sendMessage() {
+  const text = draft.value.trim()
+  if (!text) return
+
+  messages.value.push({ id: messages.value.length + 1, role: 'user', text })
+  draft.value = ''
+  await nextTick()
+  if (history.value) history.value.scrollTop = history.value.scrollHeight
+}
+</script>
+
+<template>
+  <section
+    id="chat-panel"
+    ref="panel"
+    class="chat-panel"
+    aria-labelledby="chat-title"
+  >
+    <div
+      ref="handle"
+      class="chat-handle"
+      role="separator"
+      tabindex="0"
+      aria-label="채팅 패널 높이 조절"
+      aria-controls="chat-history"
+      @pointerdown="startDrag"
+      @pointermove="resize"
+      @lostpointercapture="stopDrag"
+      @keydown="resizeWithKeyboard"
+    ></div>
+    <header class="chat-header">
+      <h2 id="chat-title">여행 채팅</h2>
+      <button class="close-button" type="button" aria-label="채팅 닫기" @click="emit('close')">
+        <span aria-hidden="true">×</span>
+      </button>
+    </header>
+    <div id="chat-history" ref="history" class="chat-history" role="log" aria-label="채팅 기록">
+      <p v-for="message in messages" :key="message.id" class="bubble" :class="message.role">
+        <span class="sr-only">{{ message.role === 'user' ? '나' : '여행 챗봇' }}: </span>
+        {{ message.text }}
+      </p>
+    </div>
+    <form class="composer" @submit.prevent="sendMessage">
+      <label for="chat-input" class="sr-only">메시지</label>
+      <input id="chat-input" v-model="draft" placeholder="어떤 여행을 생각하고 있나요?" />
+      <button type="submit" :disabled="!draft.trim()">보내기</button>
+    </form>
+  </section>
+</template>
+
+<style scoped>
+.chat-panel {
+  position: absolute;
+  z-index: 2;
+  bottom: var(--space-edge);
+  left: 50%;
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
+  width: min(46rem, calc(100% - 2 * var(--space-edge)));
+  height: var(--chat-panel-height);
+  overflow: hidden;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+}
+
+.chat-handle {
+  display: grid;
+  height: 1.125rem;
+  place-items: center;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.chat-handle::after {
+  width: 2.25rem;
+  height: 0.25rem;
+  border-radius: 1rem;
+  background: #b9c7d3;
+  content: '';
+}
+
+.chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 0.875rem 0.375rem 1rem;
+  border-bottom: 1px solid var(--border);
+}
+
+h2 { margin: 0; font-size: 1rem; }
+
+.chat-history {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.75rem 1rem;
+}
+
+.bubble {
+  align-self: flex-start;
+  max-width: 88%;
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  border-radius: 0.75rem;
+  background: #f0f3f6;
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.bubble.user { align-self: flex-end; background: #eaf2ff; }
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.composer input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.625rem;
+  color: inherit;
+}
+
+.composer button {
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.625rem;
+  background: var(--accent);
+  color: white;
+  font-weight: 650;
+}
+
+.composer button:disabled { background: #e9edf1; color: #5b6573; cursor: default; }
+</style>
