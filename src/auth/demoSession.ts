@@ -9,6 +9,7 @@ type EditableProfile = Pick<typeof demoProfile, 'name' | 'avatarUrl'>
 export const avatarMimeTypes = ['image/jpeg', 'image/png', 'image/webp']
 export const maxAvatarBytes = 1024 * 1024
 export const maxProfileNameLength = 30
+export const demoLoginEnabled = import.meta.env.DEV
 
 function isValidAvatar(url: unknown): url is string {
   return typeof url === 'string' && (
@@ -30,6 +31,8 @@ function readProfile() {
 }
 
 function readSession() {
+  if (!demoLoginEnabled) return false
+
   try {
     return localStorage.getItem(sessionKey) === demoProfile.id
   } catch {
@@ -70,7 +73,9 @@ function updateProfile(changes: EditableProfile) {
 export function useDemoSession() {
   return {
     profile,
-    signIn: () => setSession(true),
+    signIn: () => {
+      if (demoLoginEnabled) setSession(true)
+    },
     signOut: () => setSession(false),
     updateProfile,
   }
