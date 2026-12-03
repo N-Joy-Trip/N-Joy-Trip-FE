@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { nextTick, ref, useTemplateRef } from 'vue'
+import { defaultChatHistory, type ChatMessage } from '../trips/demoTrips'
 
+const props = defineProps<{ initialMessages?: readonly ChatMessage[] }>()
 const emit = defineEmits<{ close: [] }>()
 
-const messages = ref([
-  { id: 1, role: 'user', text: '서울 근교로 여유롭게 다녀올 곳을 찾고 있어.' },
-  { id: 2, role: 'assistant', text: '가평은 어떠세요? 아침고요수목원에서 산책하고 북한강 근처 카페에 들를 수 있어요.' },
-])
+const messages = ref([...(props.initialMessages ?? defaultChatHistory)])
 const draft = ref('')
 const panel = useTemplateRef('panel')
 const handle = useTemplateRef('handle')

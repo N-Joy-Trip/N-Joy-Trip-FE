@@ -1,31 +1,32 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
-import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
+import { computed, reactive } from 'vue'
+import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useDemoSession } from './auth/demoSession'
 import { plannerMenus as menus, type PlannerMenu } from './plannerMenus'
+import { findDemoTrip } from './trips/demoTrips'
 
 const route = useRoute()
-const router = useRouter()
 const { profile } = useDemoSession()
-const activeMenu = ref<PlannerMenu>()
+const menusByPlanner = reactive(new Map<string, PlannerMenu | null>())
 const showSidebar = computed(() => route.meta.hideSidebar !== true)
+const trip = computed(() => findDemoTrip(route.params.tripId))
+const isPlanner = computed(() => route.name === 'planner' || route.name === 'trip')
+const plannerKey = computed(() => trip.value?.id ?? 'planner')
+const activeMenu = computed(() => {
+  const selected = menusByPlanner.get(plannerKey.value)
+  return selected === undefined && trip.value ? 'Plan' : selected ?? undefined
+})
 
 function closeMenu() {
-  activeMenu.value = undefined
+  menusByPlanner.set(plannerKey.value, null)
 }
 
 const plannerBindings = computed(() =>
-  route.name === 'planner' ? { activeMenu: activeMenu.value, onCloseMenu: closeMenu } : {},
+  isPlanner.value ? { activeMenu: activeMenu.value, trip: trip.value, onCloseMenu: closeMenu } : {},
 )
 
 function toggleMenu(menu: PlannerMenu) {
-  if (route.name !== 'planner') {
-    activeMenu.value = menu
-    void router.push({ name: 'planner' })
-    return
-  }
-
-  activeMenu.value = activeMenu.value === menu ? undefined : menu
+  menusByPlanner.set(plannerKey.value, activeMenu.value === menu ? null : menu)
 }
 </script>
 
@@ -38,8 +39,8 @@ function toggleMenu(menu: PlannerMenu) {
         :key="menu"
         type="button"
         class="rail-button"
-        :aria-expanded="route.name === 'planner' ? activeMenu === menu : undefined"
-        :aria-controls="route.name === 'planner' ? 'menu-panel' : undefined"
+        :aria-expanded="activeMenu === menu"
+        aria-controls="menu-panel"
         @click="toggleMenu(menu)"
       >
         <span :class="['rail-icon', menu.toLowerCase()]" aria-hidden="true"></span>
@@ -57,7 +58,7 @@ function toggleMenu(menu: PlannerMenu) {
 
     <RouterView v-slot="{ Component }">
       <KeepAlive include="PlannerView">
-        <component :is="Component" v-bind="plannerBindings" />
+        <component :is="Component" :key="isPlanner ? plannerKey : undefined" v-bind="plannerBindings" />
       </KeepAlive>
     </RouterView>
   </div>

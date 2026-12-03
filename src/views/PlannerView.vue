@@ -4,8 +4,9 @@ import ChatPanel from '../components/ChatPanel.vue'
 import SampleMap from '../components/SampleMap.vue'
 import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
+import type { Trip } from '../trips/demoTrips'
 
-defineProps<{ activeMenu?: PlannerMenu }>()
+defineProps<{ activeMenu?: PlannerMenu; trip?: Trip }>()
 const emit = defineEmits<{ 'close-menu': [] }>()
 
 const selectedPlace = ref<string>()
@@ -36,6 +37,8 @@ async function closeChat() {
       @select-place="selectedPlace = $event"
     />
 
+    <h2 v-if="trip" class="trip-title">{{ trip.title }}</h2>
+
     <div v-show="activeMenu || selectedPlace" class="side-panels">
       <SidePanel
         v-show="activeMenu"
@@ -43,7 +46,16 @@ async function closeChat() {
         :title="activeMenu ?? ''"
         close-label="메뉴 패널 닫기"
         @close="emit('close-menu')"
-      />
+      >
+        <div v-if="activeMenu === 'Plan' && trip" class="itinerary">
+          <section v-for="day in trip.itinerary" :key="day.date">
+            <h3><time :datetime="day.date">{{ day.label }}</time></h3>
+            <ol>
+              <li v-for="place in day.places" :key="place">{{ place }}</li>
+            </ol>
+          </section>
+        </div>
+      </SidePanel>
 
       <SidePanel
         v-show="selectedPlace"
@@ -55,7 +67,12 @@ async function closeChat() {
       />
     </div>
 
-    <ChatPanel v-if="chatMounted" v-show="chatOpen" @close="closeChat" />
+    <ChatPanel
+      v-if="chatMounted"
+      v-show="chatOpen"
+      :initial-messages="trip?.messages"
+      @close="closeChat"
+    />
     <button
       v-show="!chatOpen"
       ref="chatLauncher"
@@ -86,6 +103,23 @@ async function closeChat() {
   display: flex;
   gap: var(--panel-gap);
 }
+
+.trip-title {
+  position: absolute;
+  top: var(--space-edge);
+  right: var(--space-edge);
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: 0.625rem;
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+  font-size: 1rem;
+}
+
+.itinerary { display: grid; gap: 1rem; padding: 1rem; }
+.itinerary h3 { margin: 0 0 0.5rem; font-size: 1rem; }
+.itinerary ol { margin: 0; padding-inline-start: 1.25rem; }
+.itinerary li { padding-block: 0.25rem; }
 
 .chat-launcher {
   position: absolute;
