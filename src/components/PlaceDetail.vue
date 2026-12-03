@@ -5,6 +5,7 @@ import PlacePhoto from './PlacePhoto.vue'
 
 const props = defineProps<{ place: Place; inPlan: boolean }>()
 const emit = defineEmits<{ 'add-to-plan': [place: Place] }>()
+const actionLabel = computed(() => props.inPlan ? '일정에 추가됨' : '일정에 추가')
 
 const facts = computed(() => {
   const { place } = props
@@ -22,6 +23,18 @@ const facts = computed(() => {
 <template>
   <div class="place-detail">
     <PlacePhoto class="hero-photo" :index="place.photoIndex" :label="`${place.name} 예시 이미지`" />
+    <button
+      class="add-badge"
+      type="button"
+      :disabled="inPlan"
+      :aria-label="actionLabel"
+      :title="actionLabel"
+      @click="emit('add-to-plan', place)"
+    >
+      <span class="calendar-icon" aria-hidden="true"></span>
+      <span class="add-indicator" aria-hidden="true">{{ inPlan ? '✓' : '+' }}</span>
+    </button>
+    <span class="sr-only" role="status">{{ inPlan ? '이 장소가 일정에 포함되어 있습니다.' : '' }}</span>
     <p v-if="place.description" class="description">{{ place.description }}</p>
 
     <dl class="place-facts">
@@ -34,11 +47,6 @@ const facts = computed(() => {
         </dd>
       </div>
     </dl>
-
-    <button class="add-button" type="button" :disabled="inPlan" @click="emit('add-to-plan', place)">
-      {{ inPlan ? '일정에 추가됨' : '일정에 추가' }}
-    </button>
-    <span class="sr-only" role="status">{{ inPlan ? '이 장소가 일정에 포함되어 있습니다.' : '' }}</span>
   </div>
 </template>
 
@@ -48,6 +56,68 @@ const facts = computed(() => {
 }
 
 .hero-photo { --place-photo-height: 11rem; }
+
+.add-badge {
+  --badge-background: #eaf2ff;
+  position: relative;
+  display: grid;
+  width: 2.5rem;
+  height: 2.375rem;
+  place-items: center;
+  margin-top: 0.625rem;
+  margin-inline-start: auto;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  background: var(--badge-background);
+  color: #194cac;
+}
+
+.add-badge:enabled:hover { --badge-background: #dceaff; }
+.add-badge:disabled { --badge-background: #eef3fb; color: #40546c; cursor: default; }
+
+.calendar-icon {
+  position: relative;
+  width: 1.125rem;
+  height: 1rem;
+  transform: translate(-0.125rem, 0.125rem);
+  border: 1.5px solid currentColor;
+  border-radius: 0.2rem;
+}
+
+.calendar-icon::before {
+  position: absolute;
+  top: 0.2rem;
+  inset-inline: 0;
+  border-top: 1.5px solid currentColor;
+  content: '';
+}
+
+.calendar-icon::after {
+  position: absolute;
+  top: -0.2rem;
+  left: 0.15rem;
+  width: 1.5px;
+  height: 0.25rem;
+  background: currentColor;
+  box-shadow: 0.45rem 0 currentColor;
+  content: '';
+}
+
+.add-indicator {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+  display: grid;
+  width: 0.875rem;
+  height: 0.875rem;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--badge-background);
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1;
+}
 
 .description {
   margin: 0.875rem 0 0;
@@ -75,20 +145,6 @@ const facts = computed(() => {
 .fact dd { margin: 0; overflow-wrap: anywhere; }
 .fact a { color: #194cac; text-underline-offset: 0.18em; }
 .unknown { color: #58697b; }
-
-.add-button {
-  width: 100%;
-  min-height: 2.75rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid transparent;
-  border-radius: 0.625rem;
-  background: var(--accent);
-  color: var(--surface);
-  font-weight: 700;
-}
-
-.add-button:enabled:hover { background: #174dbb; }
-.add-button:disabled { background: #eef3fb; color: #40546c; cursor: default; }
 
 @media (max-width: 36rem) {
   .fact { grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }
