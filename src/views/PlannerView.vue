@@ -175,6 +175,7 @@ async function closeChat() {
 
 <style scoped>
 .planner {
+  --chat-edge: max(0.5rem, var(--space-edge) - 0.375rem);
   --panel-gap: 0.75rem;
   --side-width: min(21rem, (100vw - var(--rail-width) - max(var(--space-edge), var(--panel-gap))) / 2);
   --open-panel-gap: calc(var(--panel-gap) * max(0, var(--open-panel-count) - 1));
@@ -194,8 +195,8 @@ async function closeChat() {
 .chat-launcher {
   position: absolute;
   z-index: 3;
-  right: var(--space-edge);
-  bottom: var(--space-edge);
+  right: var(--chat-edge);
+  bottom: var(--chat-edge);
   display: grid;
   width: 3.5rem;
   height: 3.5rem;

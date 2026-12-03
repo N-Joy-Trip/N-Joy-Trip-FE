@@ -106,11 +106,11 @@ async function sendMessage() {
 .chat-panel {
   position: absolute;
   z-index: 4;
-  right: var(--space-edge);
-  bottom: var(--space-edge);
+  right: var(--chat-edge);
+  bottom: var(--chat-edge);
   display: grid;
   grid-template-rows: auto auto minmax(0, 1fr) auto;
-  width: min(26rem, calc(100% - 2 * var(--space-edge)));
+  width: min(28rem, calc(100% - 2 * var(--chat-edge)));
   height: clamp(min(15rem, 60dvh), var(--chat-height, 15rem), 60dvh);
   overflow: hidden;
   border: 1px solid var(--border);
