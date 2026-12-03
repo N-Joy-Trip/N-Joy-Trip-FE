@@ -1,13 +1,53 @@
 <script setup lang="ts">
-import { useTemplateRef } from 'vue'
+import { ref, useTemplateRef, watch } from 'vue'
 import { placeCategories, type Place, type PlaceCategory } from '../places/demoPlaces'
 import PlacePhoto from './PlacePhoto.vue'
 
-defineProps<{ places: readonly Place[]; selectedPlaceId?: string; detailsPanelId: string }>()
+const props = defineProps<{ places: readonly Place[]; selectedPlaceId?: string; detailsPanelId: string }>()
 const emit = defineEmits<{ 'select-place': [place: Place] }>()
 const query = defineModel<string>('query', { required: true })
 const category = defineModel<PlaceCategory>('category')
 const searchInput = useTemplateRef('searchInput')
+const resultsList = useTemplateRef('resultsList')
+const controlsCollapsed = ref(false)
+let lastScrollTop = 0
+let directionStart = 0
+let scrollDirection = 0
+
+watch(() => props.places.length, () => {
+  controlsCollapsed.value = false
+  lastScrollTop = resultsList.value?.scrollTop ?? 0
+  directionStart = lastScrollTop
+  scrollDirection = 0
+}, { flush: 'post' })
+
+function updateControlsOnScroll() {
+  const list = resultsList.value
+  if (!list) return
+
+  const previousTop = lastScrollTop
+  const top = Math.max(0, list.scrollTop)
+  lastScrollTop = top
+
+  if (top === 0) {
+    controlsCollapsed.value = false
+    directionStart = 0
+    scrollDirection = 0
+    return
+  }
+
+  // Collapsing the controls can clamp the scroll offset at the end of the list.
+  if (previousTop > list.scrollHeight - list.clientHeight + 1) return
+
+  const direction = Math.sign(top - previousTop)
+  if (direction === 0) return
+  if (direction !== scrollDirection) {
+    scrollDirection = direction
+    directionStart = previousTop
+  }
+
+  if (Math.abs(top - directionStart) >= 12) controlsCollapsed.value = direction > 0
+}
 
 function clearSearch() {
   query.value = ''
@@ -17,32 +57,34 @@ function clearSearch() {
 
 <template>
   <section class="place-search" aria-label="장소 검색과 결과">
-    <div class="search-controls">
-      <form class="search-field" role="search" @submit.prevent>
-        <span class="search-icon" aria-hidden="true"></span>
-        <label for="place-query" class="sr-only">장소 검색</label>
-        <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="장소를 검색해 보세요" />
-        <button v-if="query" type="button" class="close-button" aria-label="검색어 지우기" @click="clearSearch">
-          <span aria-hidden="true">×</span>
-        </button>
-      </form>
+    <div class="search-controls" :class="{ 'is-collapsed': controlsCollapsed }" :inert="controlsCollapsed">
+      <div class="search-controls-content">
+        <form class="search-field" role="search" @submit.prevent>
+          <span class="search-icon" aria-hidden="true"></span>
+          <label for="place-query" class="sr-only">장소 검색</label>
+          <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="장소를 검색해 보세요" />
+          <button v-if="query" type="button" class="close-button" aria-label="검색어 지우기" @click="clearSearch">
+            <span aria-hidden="true">×</span>
+          </button>
+        </form>
 
-      <div class="categories" role="group" aria-label="장소 유형">
-        <button
-          v-for="option in placeCategories"
-          :key="option"
-          class="category"
-          type="button"
-          :aria-pressed="category === option"
-          @click="category = category === option ? undefined : option"
-        >
-          {{ option }}
-        </button>
+        <div class="categories" role="group" aria-label="장소 유형">
+          <button
+            v-for="option in placeCategories"
+            :key="option"
+            class="category"
+            type="button"
+            :aria-pressed="category === option"
+            @click="category = category === option ? undefined : option"
+          >
+            {{ option }}
+          </button>
+        </div>
+        <p class="result-count" role="status">현재 지도에서 {{ places.length }}곳</p>
       </div>
-      <p class="result-count" role="status">현재 지도에서 {{ places.length }}곳</p>
     </div>
 
-    <ul v-if="places.length" class="results">
+    <ul v-if="places.length" ref="resultsList" class="results" @scroll.passive="updateControlsOnScroll">
       <li v-for="place in places" :key="place.id">
         <button
           class="place-result"
@@ -74,10 +116,25 @@ function clearSearch() {
 }
 
 .search-controls {
+  display: grid;
   flex: none;
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+  transition: grid-template-rows 160ms ease;
+}
+
+.search-controls.is-collapsed { grid-template-rows: minmax(0, 0fr); }
+
+.search-controls-content {
+  align-self: end;
+  min-height: 0;
   padding: 0.875rem 0.875rem 0.625rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-controls { transition: none; }
 }
 
 .search-field {
@@ -152,6 +209,7 @@ function clearSearch() {
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  overflow-anchor: none;
   overscroll-behavior-y: contain;
   list-style: none;
 }
