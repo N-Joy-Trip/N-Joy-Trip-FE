@@ -20,7 +20,7 @@ const emit = defineEmits<{
 const art = useTemplateRef('art')
 const viewport = useTemplateRef('viewport')
 let observer: ResizeObserver | undefined
-const dayColors = ['#2158b7', '#a03570', '#077964', '#92551e']
+const dayColors = ['var(--route-blue)', 'var(--route-rose)', 'var(--route-teal)', 'var(--route-amber)']
 const routes = computed(() => (props.routes ?? []).map((route, index) => ({
   ...route,
   color: dayColors[index % dayColors.length],
@@ -133,7 +133,24 @@ onBeforeUnmount(() => observer?.disconnect())
 </template>
 
 <style scoped>
-.map { position: absolute; inset: 0; overflow: hidden; }
+.map {
+  --route-blue: #2158b7;
+  --route-rose: #a03570;
+  --route-teal: #077964;
+  --route-amber: #92551e;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+:global(:root[data-theme='dark'] .map) {
+  --route-blue: #a9c5ff;
+  --route-rose: #ffaed4;
+  --route-teal: #92e1cf;
+  --route-amber: #f5c491;
+}
+
+:global(:root[data-theme='dark'] .map-art img) { filter: brightness(0.48) saturate(0.65); }
 .map-viewport { position: absolute; inset: 0 0 0 var(--left-overlay-width); pointer-events: none; }
 
 .map-art {
@@ -195,10 +212,10 @@ onBeforeUnmount(() => observer?.disconnect())
   gap: 0.45rem;
   padding: 0.5rem 0.75rem;
   transform: translate(-50%, -50%);
-  border: 1px solid #d8e3ed;
+  border: 1px solid var(--border-strong);
   border-radius: 2rem;
   background: var(--surface);
-  color: #213854;
+  color: var(--text);
   box-shadow: 0 3px 10px #274b6733;
   font-size: var(--text-small);
   font-weight: 700;
@@ -251,8 +268,8 @@ onBeforeUnmount(() => observer?.disconnect())
   margin: 0;
   padding: 0.35rem 0.6rem;
   border-radius: 0.375rem;
-  background: #fffffff2;
-  color: #445666;
+  background: var(--surface);
+  color: var(--text-muted);
   font-size: 0.75rem;
 }
 </style>

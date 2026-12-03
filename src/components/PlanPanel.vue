@@ -211,35 +211,49 @@ onBeforeUnmount(resetInteraction)
 <style scoped>
 .plan-panel { padding: var(--space-panel); }
 .plan-fields { padding-bottom: 1.125rem; border-bottom: 1px solid var(--border); }
-.field-label { display: block; margin: 0 0 0.375rem; color: #40546c; font-size: var(--text-small); font-weight: 700; }
+.field-label { display: block; margin: 0 0 0.375rem; color: var(--text-muted); font-size: var(--text-small); font-weight: 700; }
 .date-label { margin-top: 0.875rem; }
 
 .title-input {
   width: 100%;
   min-height: 2.75rem;
   padding-inline: 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
   background: var(--surface-field);
   color: inherit;
   font-weight: 650;
 }
 
-.plan-fields :deep(.dp--theme-light) {
+:global(:root .dp--theme-light) {
   --dp-border-radius: var(--radius-control);
   --dp-input-padding: 0.675rem 0.75rem 0.675rem 2.125rem;
   --dp-background-color: var(--surface-field);
-  --dp-border-color: var(--border);
+  --dp-border-color: var(--border-strong);
+  --dp-border-color-hover: var(--accent);
+  --dp-border-color-focus: var(--accent);
+  --dp-menu-border-color: var(--border);
+  --dp-text-color: var(--text);
+  --dp-hover-color: var(--surface-hover);
+  --dp-hover-text-color: var(--text);
+  --dp-hover-icon-color: var(--text);
+  --dp-icon-color: var(--text-muted);
+  --dp-secondary-color: var(--text-muted);
   --dp-primary-color: var(--accent);
+  --dp-primary-text-color: var(--on-accent);
+  --dp-disabled-color: var(--surface-disabled);
+  --dp-range-between-dates-background-color: var(--accent-subtle);
+  --dp-range-between-dates-text-color: var(--text);
 }
 
 .plan-day { margin-top: 1.25rem; }
-.plan-day.can-drop { outline: 1px dashed #91a9c6; outline-offset: 4px; border-radius: 0.5rem; }
-.plan-day.is-drop-target { outline: 2px solid var(--accent); background: #eef4ff; }
+.plan-day.can-drop { outline: 1px dashed var(--border-strong); outline-offset: 4px; border-radius: var(--radius-control); }
+.plan-day.is-drop-target { outline: 2px solid var(--accent); background: var(--accent-subtle); }
 .is-dragging { opacity: 0.55; }
-.plan-day h3 { margin: 0; color: var(--accent-text); font-size: 1.0625rem; }
-.plan-day time { display: block; margin-top: 0.125rem; color: #526580; font-size: var(--text-small); }
-.empty-day { margin: 0.75rem 0 0; color: #526580; font-size: var(--text-small); line-height: 1.5; }
+.plan-day h3 { margin: 0; font-size: 1.0625rem; }
+.plan-day :is(h3, time) { font-variant-numeric: tabular-nums; }
+.plan-day time { display: block; margin-top: 0.125rem; color: var(--text-muted); font-size: var(--text-small); }
+.empty-day { margin: 0.75rem 0 0; color: var(--text-muted); font-size: var(--text-small); line-height: 1.5; }
 
 .day-places {
   position: relative;
@@ -247,7 +261,7 @@ onBeforeUnmount(resetInteraction)
   gap: 0.5rem;
   margin: 0.625rem 0 0 0.1875rem;
   padding: 0 0 0 0.75rem;
-  border-left: 1px solid #dce7f5;
+  border-left: 1px solid var(--border);
   list-style: none;
 }
 
@@ -271,7 +285,7 @@ onBeforeUnmount(resetInteraction)
   width: 0.375rem;
   height: 0.375rem;
   border-radius: 50%;
-  background: #8eadd8;
+  background: var(--border-strong);
   content: '';
 }
 </style>

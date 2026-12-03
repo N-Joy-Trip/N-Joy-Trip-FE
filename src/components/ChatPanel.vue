@@ -10,8 +10,11 @@ const draft = ref('')
 const panel = useTemplateRef('panel')
 const handle = useTemplateRef('handle')
 const history = useTemplateRef('history')
+const input = useTemplateRef('input')
 const height = ref<number>()
 let drag: { pointerId: number; startY: number; startHeight: number } | undefined
+
+defineExpose({ focusInput: () => input.value?.focus({ preventScroll: true }) })
 
 function setHeight(requested: number) {
   height.value = Math.min(window.innerHeight, Math.max(0, requested))
@@ -96,8 +99,8 @@ async function sendMessage() {
     </div>
     <form class="composer" @submit.prevent="sendMessage">
       <label for="chat-input" class="sr-only">메시지</label>
-      <input id="chat-input" v-model="draft" placeholder="어떤 여행을 생각하고 있나요?" />
-      <button type="submit" :disabled="!draft.trim()">보내기</button>
+      <input id="chat-input" ref="input" v-model="draft" placeholder="어떤 여행을 생각하고 있나요?" />
+      <button class="primary-action" type="submit" :disabled="!draft.trim()">보내기</button>
     </form>
   </section>
 </template>
@@ -132,7 +135,7 @@ async function sendMessage() {
   width: 2.25rem;
   height: 0.25rem;
   border-radius: 1rem;
-  background: #b9c7d3;
+  background: var(--border-strong);
   content: '';
 }
 
@@ -161,7 +164,7 @@ h2 { margin: 0; font-size: 1rem; }
   margin: 0;
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
-  background: #f0f3f6;
+  background: var(--surface-hover);
   font-size: var(--text-small);
   line-height: 1.45;
   overflow-wrap: anywhere;
@@ -171,6 +174,7 @@ h2 { margin: 0; font-size: 1rem; }
 
 .composer {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   padding: 0.625rem 0.875rem;
   border-top: 1px solid var(--border);
@@ -178,23 +182,19 @@ h2 { margin: 0; font-size: 1rem; }
 }
 
 .composer input {
-  flex: 1;
+  flex: 1 1 10ch;
   min-width: 0;
   padding: 0.55rem 0.75rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-control);
+  background: var(--surface-field);
   color: inherit;
 }
 
 .composer button {
+  margin-inline-start: auto;
   padding: 0.5rem 0.75rem;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--accent);
-  color: white;
-  font-weight: 650;
 }
-
-.composer button:enabled:hover { background: var(--accent-hover); }
-.composer button:disabled { background: var(--surface-disabled); color: var(--text-disabled); cursor: default; }
 </style>

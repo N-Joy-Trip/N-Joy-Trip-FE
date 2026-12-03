@@ -156,7 +156,7 @@ function logout() {
           <p v-if="saveError" class="field-error" role="alert">{{ saveError }}</p>
           <div class="form-actions">
             <button class="secondary-button" type="button" @click="endEditing">취소</button>
-            <button class="primary-button" type="submit" :disabled="photoLoading">저장</button>
+            <button class="primary-action" type="submit" :disabled="photoLoading">저장</button>
           </div>
         </form>
       </section>
@@ -186,7 +186,7 @@ function logout() {
   position: absolute;
   inset: 0;
   overflow: auto;
-  background: #f3f6fa;
+  background: var(--canvas);
 }
 
 .page-content {
@@ -211,7 +211,7 @@ function logout() {
   height: 2.75rem;
   place-items: center;
   border-radius: var(--radius-control);
-  color: #40546c;
+  color: var(--text-muted);
 }
 
 .back-link::before {
@@ -223,7 +223,7 @@ function logout() {
   content: '';
 }
 
-.back-link:hover { background: #e6edf5; }
+.back-link:hover { background: var(--surface-hover); }
 
 .section-heading, .form-actions {
   display: flex;
@@ -270,7 +270,7 @@ h2 { margin: 0; font-size: 1.25rem; }
   gap: 0.5rem;
 }
 
-dt, .read-only-email span { color: #526278; }
+dt, .read-only-email span { color: var(--text-muted); }
 dd { margin: 0; overflow-wrap: anywhere; }
 
 .profile-form { display: grid; gap: 1rem; }
@@ -294,8 +294,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
   padding: 0.375rem 0.625rem;
   border: 1px solid var(--border);
   border-radius: 0.375rem;
-  background: #f3f6fa;
-  color: #315783;
+  background: var(--canvas);
+  color: var(--text-muted);
   font: inherit;
   cursor: pointer;
 }
@@ -313,30 +313,27 @@ dd { margin: 0; overflow-wrap: anywhere; }
   overflow-wrap: anywhere;
 }
 
-.field-hint { color: #526278; font-size: var(--text-small); }
-.field-error { color: #a12722; }
+.field-hint { color: var(--text-muted); font-size: var(--text-small); }
+.field-error { color: var(--danger-text); }
 
 .form-actions { justify-content: flex-end; }
 
-.secondary-button, .primary-button {
+.secondary-button, .primary-action {
   min-height: 2.75rem;
   padding-inline: 0.875rem;
-  border: 1px solid var(--border);
+  border-width: 1px;
+  border-style: solid;
   border-radius: var(--radius-control);
+}
+
+.secondary-button {
+  border-color: var(--border-strong);
   background: var(--surface);
-  color: #40546c;
+  color: var(--text-muted);
   font-weight: 650;
 }
 
 .secondary-button:hover { background: var(--surface-hover); }
-.primary-button { border-color: var(--accent); background: var(--accent); color: white; }
-.primary-button:enabled:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
-.primary-button:disabled {
-  border-color: var(--surface-disabled);
-  background: var(--surface-disabled);
-  color: var(--text-disabled);
-  cursor: default;
-}
 
 .trips-section { margin-top: 2rem; }
 
@@ -354,7 +351,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   height: 100%;
   padding: 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 0.875rem;
+  border-radius: var(--radius-card);
   background: var(--surface);
   color: inherit;
   text-decoration: none;
@@ -362,7 +359,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
 
 .trip-card:hover { border-color: var(--accent); }
 .trip-card h3 { margin: 0.75rem 0 0.375rem; font-size: 1.125rem; }
-.trip-card p { margin: 0; color: #526278; }
+.trip-card p { margin: 0; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 
 .trip-status {
   display: inline-block;
@@ -372,8 +369,8 @@ dd { margin: 0; overflow-wrap: anywhere; }
   font-weight: 650;
 }
 
-.trip-status.draft { background: #e8f0ff; color: #2454a3; }
-.trip-status.complete { background: #e4f2e9; color: #246041; }
+.trip-status.draft { background: var(--surface-hover); color: var(--text-muted); }
+.trip-status.complete { background: var(--success-subtle); color: var(--success-text); }
 
 .page-footer {
   margin-top: auto;
@@ -386,7 +383,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   border: 0;
   border-radius: 0.5rem;
   background: transparent;
-  color: #526278;
+  color: var(--text-muted);
 }
 
 .logout-button:hover { text-decoration: underline; }

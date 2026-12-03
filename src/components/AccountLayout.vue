@@ -13,7 +13,7 @@
   overflow: auto;
   display: grid;
   padding: clamp(0.875rem, 4vw, 3rem);
-  background: linear-gradient(110deg, #edf3f8, #f4f7ed);
+  background: var(--canvas);
 }
 
 .account-content {
@@ -22,8 +22,7 @@
   margin-inline: auto;
   padding: clamp(1.25rem, 4vw, 2.5rem);
   border: 1px solid var(--border);
-  border-radius: 1.25rem;
+  border-radius: var(--radius-panel);
   background: var(--surface);
-  box-shadow: var(--panel-shadow);
 }
 </style>

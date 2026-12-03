@@ -39,7 +39,7 @@ function login() {
 <style scoped>
 .wordmark {
   margin: 0 0 0.5rem;
-  color: var(--accent);
+  color: var(--text-muted);
   font-size: var(--text-small);
   font-weight: 750;
 }
@@ -68,11 +68,11 @@ h1 {
 
 .google-button img { flex: none; object-fit: contain; }
 .google-button:enabled:hover { background: #f3f6fa; }
-.google-button:disabled { border-color: var(--border); color: #62676d; cursor: default; }
+.google-button:disabled { border-color: var(--border); background: var(--surface-disabled); color: var(--text-disabled); }
 
 .login-status {
   margin: 0.75rem 0 0;
-  color: #526278;
+  color: var(--text-muted);
   font-size: var(--text-small);
   line-height: 1.5;
   text-align: center;
@@ -82,7 +82,7 @@ h1 {
   display: block;
   width: fit-content;
   margin: 1.5rem auto 0;
-  color: #315783;
+  color: var(--accent-text);
   text-underline-offset: 0.22em;
 }
 </style>

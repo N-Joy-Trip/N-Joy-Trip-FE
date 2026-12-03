@@ -173,7 +173,7 @@ function cancelDrag() {
       <textarea :id="formId + '-text'" ref="memoInput" v-model="draft" rows="3" placeholder="이 장소에 대한 메모" />
       <div class="memo-actions">
         <button type="button" @click="closeMemo">취소</button>
-        <button class="save-button" type="submit">저장</button>
+        <button class="primary-action" type="submit">저장</button>
       </div>
     </form>
   </div>
@@ -206,13 +206,13 @@ function cancelDrag() {
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: #526580;
+  color: var(--text-muted);
   cursor: grab;
   touch-action: none;
   user-select: none;
 }
 
-.drag-handle:hover { background: #eef4ff; color: var(--accent-text); }
+.drag-handle:hover { background: var(--accent-subtle); color: var(--accent-text); }
 .drag-handle:active { cursor: grabbing; }
 .drag-handle span {
   width: 0.5rem;
@@ -235,7 +235,7 @@ function cancelDrag() {
 }
 
 .place-title:hover { text-decoration: underline; }
-.place-info p { margin: 0.25rem 0 0; color: #526580; font-size: 0.8125rem; line-height: 1.4; }
+.place-info p { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.4; }
 
 .card-actions { display: grid; justify-items: end; gap: 0.125rem; }
 .memo-button, .memo-actions button, .date-choices button {
@@ -244,7 +244,7 @@ function cancelDrag() {
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   background: var(--surface);
-  color: #40546c;
+  color: var(--text-muted);
   font-size: var(--text-small);
   white-space: nowrap;
 }
@@ -256,20 +256,20 @@ function cancelDrag() {
   border: 0;
   border-radius: 0.375rem;
   background: transparent;
-  color: #526580;
+  color: var(--text-muted);
   font-size: 1.125rem;
   line-height: 1;
 }
 
-.remove-button:hover, .remove-button:focus-visible { background: #fcecea; color: #982e27; }
+.remove-button:hover, .remove-button:focus-visible { background: var(--danger-subtle); color: var(--danger-text); }
 
 @media (hover: hover) {
   .place-card:not(:hover):not(:focus-within) .remove-button { opacity: 0; pointer-events: none; }
 }
 
 .memo-button:hover, .memo-button[aria-expanded='true'], .memo-button.has-note {
-  border-color: #a1bded;
-  background: #eef4ff;
+  border-color: var(--border-strong);
+  background: var(--accent-subtle);
   color: var(--accent-text);
 }
 
@@ -287,10 +287,9 @@ function cancelDrag() {
 
 .memo-form textarea { display: block; width: 100%; resize: vertical; }
 .memo-actions { display: flex; justify-content: flex-end; gap: 0.375rem; margin-top: 0.5rem; }
-.memo-actions .save-button { border-color: var(--accent); background: var(--accent); color: var(--surface); }
-.memo-actions .save-button:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+.memo-actions button:not(.primary-action):hover { background: var(--surface-hover); }
 .date-choices { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.date-choices button:hover { background: #eef4ff; color: var(--accent-text); }
+.date-choices button:hover { background: var(--accent-subtle); color: var(--accent-text); }
 
 @media (max-width: 35rem) {
   .place-summary { grid-template-columns: auto minmax(0, 1fr); }

@@ -73,8 +73,8 @@ const facts = computed(() => {
   color: var(--accent-text);
 }
 
-.add-badge:enabled:hover { --badge-background: #dceaff; }
-.add-badge:disabled { --badge-background: #eef3fb; color: #40546c; cursor: default; }
+.add-badge:enabled:hover { border-color: var(--accent); }
+.add-badge:disabled { --badge-background: var(--success-subtle); color: var(--success-text); }
 
 .calendar-icon {
   position: relative;
@@ -141,10 +141,11 @@ const facts = computed(() => {
 }
 
 .fact + .fact { border-top: 1px solid var(--border); }
-.fact dt { color: #40546c; font-weight: 650; }
+.fact dt { color: var(--text-muted); font-weight: 650; }
 .fact dd { margin: 0; overflow-wrap: anywhere; }
 .fact a { color: var(--accent-text); text-underline-offset: 0.18em; }
-.unknown { color: #58697b; }
+.unknown { color: var(--text-muted); }
+.fact a { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 36rem) {
   .fact { grid-template-columns: minmax(0, 1fr); gap: 0.125rem; }

@@ -39,6 +39,7 @@ const mapPlaces = computed(() => {
 })
 const chatOpen = ref(false)
 const chatMounted = ref(false)
+const chat = useTemplateRef('chat')
 const chatLauncher = useTemplateRef('chatLauncher')
 
 function isInPlan(place: Place) {
@@ -74,9 +75,11 @@ function movePlanEntry(entryId: string, date: string, beforeEntryId?: string) {
   entries.splice(beforeIndex > index ? beforeIndex - 1 : beforeIndex, 0, { ...entry, date })
 }
 
-function openChat() {
+async function openChat() {
   chatMounted.value = true
   chatOpen.value = true
+  await nextTick()
+  chat.value?.focusInput()
 }
 
 async function closeChat() {
@@ -159,13 +162,15 @@ async function closeChat() {
     <ChatPanel
       v-if="chatMounted"
       v-show="chatOpen"
+      ref="chat"
       :initial-messages="trip?.messages"
       @close="closeChat"
     />
     <button
       v-show="!chatOpen"
       ref="chatLauncher"
-      class="chat-launcher"
+      class="chat-launcher primary-action"
+      :class="{ 'chat-launcher--secondary': activeMenu || selectedPlace }"
       type="button"
       aria-label="여행 채팅 열기"
       @click="openChat"
@@ -205,12 +210,15 @@ async function closeChat() {
   place-items: center;
   border: 0;
   border-radius: 50%;
-  background: var(--accent);
-  color: white;
-  box-shadow: 0 6px 18px #1645a54d;
+  box-shadow: var(--panel-shadow);
 }
 
-.chat-launcher:hover { background: var(--accent-hover); }
+.chat-launcher--secondary {
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent-text);
+}
+.chat-launcher--secondary:hover { background: var(--surface-hover); }
 .chat-icon { position: relative; display: grid; width: 1.5rem; height: 1.2rem; place-items: center; border: 2px solid currentColor; border-radius: 0.45rem; }
 .chat-icon::after { position: absolute; bottom: -0.285rem; left: 0.25rem; width: 0.4rem; height: 0.4rem; transform: skewY(-40deg); border-bottom: 2px solid currentColor; border-left: 2px solid currentColor; background: inherit; content: ''; }
 .chat-icon span { width: 0.15rem; height: 0.15rem; border-radius: 50%; background: currentColor; box-shadow: -0.25rem 0 currentColor, 0.25rem 0 currentColor; }

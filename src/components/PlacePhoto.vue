@@ -24,7 +24,7 @@ defineProps<{ index: number; label?: string }>()
   height: var(--photo-height);
   overflow: hidden;
   border-radius: 0.625rem;
-  background: #e8eee9;
+  background: var(--surface-hover);
 }
 
 .photo {
