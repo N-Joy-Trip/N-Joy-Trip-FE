@@ -40,7 +40,7 @@ function login() {
 .wordmark {
   margin: 0 0 0.5rem;
   color: var(--accent);
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-weight: 750;
 }
 
@@ -61,7 +61,7 @@ h1 {
   border-radius: 0.5rem;
   background: #fff;
   color: #1f1f1f;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-weight: 550;
   line-height: 1.4;
 }
@@ -73,7 +73,7 @@ h1 {
 .login-status {
   margin: 0.75rem 0 0;
   color: #526278;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   line-height: 1.5;
   text-align: center;
 }

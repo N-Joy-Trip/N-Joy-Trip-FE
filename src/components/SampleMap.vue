@@ -200,7 +200,7 @@ onBeforeUnmount(() => observer?.disconnect())
   background: var(--surface);
   color: #213854;
   box-shadow: 0 3px 10px #274b6733;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-weight: 700;
   white-space: nowrap;
 }
@@ -217,6 +217,9 @@ onBeforeUnmount(() => observer?.disconnect())
 
 .map-pin--compact:is(:hover, :focus-visible, [aria-expanded='true'], .is-highlighted) { z-index: 3; }
 .map-pin.is-highlighted { border-color: var(--pin-color, var(--accent)); }
+.map-pin[aria-expanded='true'] {
+  box-shadow: 0 0 0 1px var(--accent), 0 3px 10px #274b6733;
+}
 
 .map-pin--compact .pin-label {
   position: absolute;
@@ -238,7 +241,7 @@ onBeforeUnmount(() => observer?.disconnect())
   height: 0.7rem;
   border: 2px solid var(--pin-color, var(--accent));
   border-radius: 50%;
-  background: #eaf2ff;
+  background: var(--accent-subtle);
 }
 
 .map-caption {

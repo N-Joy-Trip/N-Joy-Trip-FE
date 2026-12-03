@@ -72,6 +72,18 @@ function toggleMenu(menu: PlannerMenu) {
   --surface: #fff;
   --border: #dfe6eb;
   --accent: #1e5ad7;
+  --accent-hover: #174dbb;
+  --accent-subtle: #eaf2ff;
+  --accent-text: #194cac;
+  --surface-hover: #edf2f6;
+  --surface-field: #f8fafd;
+  --surface-disabled: #e9edf1;
+  --text-disabled: #5b6573;
+  --text-small: 0.875rem;
+  --space-panel: 0.875rem;
+  --radius-control: 0.625rem;
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
   --panel-shadow: 0 10px 30px rgb(34 55 75 / 14%), 0 2px 5px rgb(34 55 75 / 8%);
 }
 
@@ -100,7 +112,7 @@ button { cursor: pointer; }
   line-height: 1;
 }
 
-.close-button:hover { background: #edf2f6; }
+.close-button:hover { background: var(--surface-hover); }
 
 .sr-only {
   position: absolute;
@@ -156,14 +168,14 @@ button { cursor: pointer; }
   min-height: 3.625rem;
   padding: 0.6rem 0.125rem;
   border: 0;
-  border-radius: 0.625rem;
+  border-radius: var(--radius-control);
   background: transparent;
   color: #40546c;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-weight: 650;
 }
 
-.rail-button:hover, .rail-button[aria-expanded='true'] { background: #eaf2ff; color: #194cac; }
+.rail-button:hover, .rail-button[aria-expanded='true'] { background: var(--accent-subtle); color: var(--accent-text); }
 
 .rail-icon { position: relative; width: 1rem; height: 1rem; border: 1.5px solid currentColor; }
 .rail-icon.place { width: 0.875rem; height: 0.875rem; border-radius: 50% 50% 50% 0; transform: rotate(-45deg); }

@@ -183,7 +183,7 @@ function cancelDrag() {
 .place-card {
   padding: 0.625rem;
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
   background: var(--surface);
 }
 
@@ -212,7 +212,7 @@ function cancelDrag() {
   user-select: none;
 }
 
-.drag-handle:hover { background: #eef4ff; color: #194cac; }
+.drag-handle:hover { background: #eef4ff; color: var(--accent-text); }
 .drag-handle:active { cursor: grabbing; }
 .drag-handle span {
   width: 0.5rem;
@@ -227,7 +227,7 @@ function cancelDrag() {
   padding: 0;
   border: 0;
   background: transparent;
-  color: #194cac;
+  color: var(--accent-text);
   font-size: 0.9375rem;
   font-weight: 700;
   text-align: start;
@@ -245,7 +245,7 @@ function cancelDrag() {
   border-radius: 0.5rem;
   background: var(--surface);
   color: #40546c;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   white-space: nowrap;
 }
 
@@ -270,7 +270,7 @@ function cancelDrag() {
 .memo-button:hover, .memo-button[aria-expanded='true'], .memo-button.has-note {
   border-color: #a1bded;
   background: #eef4ff;
-  color: #194cac;
+  color: var(--accent-text);
 }
 
 .memo-form, .date-choices { margin-top: 0.75rem; }
@@ -282,14 +282,15 @@ function cancelDrag() {
   background: var(--surface);
   color: inherit;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
 }
 
 .memo-form textarea { display: block; width: 100%; resize: vertical; }
 .memo-actions { display: flex; justify-content: flex-end; gap: 0.375rem; margin-top: 0.5rem; }
 .memo-actions .save-button { border-color: var(--accent); background: var(--accent); color: var(--surface); }
+.memo-actions .save-button:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
 .date-choices { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.date-choices button:hover { background: #eef4ff; color: #194cac; }
+.date-choices button:hover { background: #eef4ff; color: var(--accent-text); }
 
 @media (max-width: 35rem) {
   .place-summary { grid-template-columns: auto minmax(0, 1fr); }

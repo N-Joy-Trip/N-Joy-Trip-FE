@@ -210,7 +210,7 @@ function logout() {
   flex: 0 0 2.75rem;
   height: 2.75rem;
   place-items: center;
-  border-radius: 0.625rem;
+  border-radius: var(--radius-control);
   color: #40546c;
 }
 
@@ -239,7 +239,7 @@ h2 { margin: 0; font-size: 1.25rem; }
 .profile-section {
   padding: clamp(1rem, 3vw, 1.75rem);
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--radius-panel);
   background: var(--surface);
 }
 
@@ -313,7 +313,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   overflow-wrap: anywhere;
 }
 
-.field-hint { color: #526278; font-size: 0.875rem; }
+.field-hint { color: #526278; font-size: var(--text-small); }
 .field-error { color: #a12722; }
 
 .form-actions { justify-content: flex-end; }
@@ -322,16 +322,21 @@ dd { margin: 0; overflow-wrap: anywhere; }
   min-height: 2.75rem;
   padding-inline: 0.875rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  border-radius: var(--radius-control);
   background: var(--surface);
   color: #40546c;
   font-weight: 650;
 }
 
-.secondary-button:hover { background: #edf2f6; }
+.secondary-button:hover { background: var(--surface-hover); }
 .primary-button { border-color: var(--accent); background: var(--accent); color: white; }
-.primary-button:hover { background: #174dbb; }
-.primary-button:disabled { opacity: 0.65; cursor: default; }
+.primary-button:enabled:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
+.primary-button:disabled {
+  border-color: var(--surface-disabled);
+  background: var(--surface-disabled);
+  color: var(--text-disabled);
+  cursor: default;
+}
 
 .trips-section { margin-top: 2rem; }
 
@@ -363,7 +368,7 @@ dd { margin: 0; overflow-wrap: anywhere; }
   display: inline-block;
   padding: 0.25rem 0.5rem;
   border-radius: 0.375rem;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   font-weight: 650;
 }
 

@@ -52,13 +52,13 @@ const facts = computed(() => {
 
 <style scoped>
 .place-detail {
-  padding: 0.875rem;
+  padding: var(--space-panel);
 }
 
 .hero-photo { --place-photo-height: 11rem; }
 
 .add-badge {
-  --badge-background: #eaf2ff;
+  --badge-background: var(--accent-subtle);
   position: relative;
   display: grid;
   width: 2.5rem;
@@ -68,9 +68,9 @@ const facts = computed(() => {
   margin-inline-start: auto;
   padding: 0;
   border: 1px solid transparent;
-  border-radius: 0.625rem;
+  border-radius: var(--radius-control);
   background: var(--badge-background);
-  color: #194cac;
+  color: var(--accent-text);
 }
 
 .add-badge:enabled:hover { --badge-background: #dceaff; }
@@ -136,14 +136,14 @@ const facts = computed(() => {
   grid-template-columns: 4.75rem minmax(0, 1fr);
   gap: 0.5rem;
   padding: 0.625rem 0;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   line-height: 1.5;
 }
 
 .fact + .fact { border-top: 1px solid var(--border); }
 .fact dt { color: #40546c; font-weight: 650; }
 .fact dd { margin: 0; overflow-wrap: anywhere; }
-.fact a { color: #194cac; text-underline-offset: 0.18em; }
+.fact a { color: var(--accent-text); text-underline-offset: 0.18em; }
 .unknown { color: #58697b; }
 
 @media (max-width: 36rem) {

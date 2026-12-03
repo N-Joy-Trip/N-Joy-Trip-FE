@@ -114,7 +114,7 @@ async function sendMessage() {
   height: clamp(min(15rem, 60dvh), var(--chat-height, 15rem), 60dvh);
   overflow: hidden;
   border: 1px solid var(--border);
-  border-radius: 1rem;
+  border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--panel-shadow);
 }
@@ -162,12 +162,12 @@ h2 { margin: 0; font-size: 1rem; }
   padding: 0.5rem 0.75rem;
   border-radius: 0.75rem;
   background: #f0f3f6;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
 
-.bubble.user { align-self: flex-end; background: #eaf2ff; }
+.bubble.user { align-self: flex-end; background: var(--accent-subtle); }
 
 .composer {
   display: flex;
@@ -182,18 +182,19 @@ h2 { margin: 0; font-size: 1rem; }
   min-width: 0;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
+  border-radius: var(--radius-control);
   color: inherit;
 }
 
 .composer button {
   padding: 0.5rem 0.75rem;
   border: 0;
-  border-radius: 0.625rem;
+  border-radius: var(--radius-control);
   background: var(--accent);
   color: white;
   font-weight: 650;
 }
 
-.composer button:disabled { background: #e9edf1; color: #5b6573; cursor: default; }
+.composer button:enabled:hover { background: var(--accent-hover); }
+.composer button:disabled { background: var(--surface-disabled); color: var(--text-disabled); cursor: default; }
 </style>

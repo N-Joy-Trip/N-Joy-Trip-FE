@@ -209,9 +209,9 @@ onBeforeUnmount(resetInteraction)
 </template>
 
 <style scoped>
-.plan-panel { padding: 0.875rem; }
+.plan-panel { padding: var(--space-panel); }
 .plan-fields { padding-bottom: 1.125rem; border-bottom: 1px solid var(--border); }
-.field-label { display: block; margin: 0 0 0.375rem; color: #40546c; font-size: 0.875rem; font-weight: 700; }
+.field-label { display: block; margin: 0 0 0.375rem; color: #40546c; font-size: var(--text-small); font-weight: 700; }
 .date-label { margin-top: 0.875rem; }
 
 .title-input {
@@ -219,16 +219,16 @@ onBeforeUnmount(resetInteraction)
   min-height: 2.75rem;
   padding-inline: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  background: #f8fafd;
+  border-radius: var(--radius-control);
+  background: var(--surface-field);
   color: inherit;
   font-weight: 650;
 }
 
 .plan-fields :deep(.dp--theme-light) {
-  --dp-border-radius: 0.625rem;
+  --dp-border-radius: var(--radius-control);
   --dp-input-padding: 0.675rem 0.75rem 0.675rem 2.125rem;
-  --dp-background-color: #f8fafd;
+  --dp-background-color: var(--surface-field);
   --dp-border-color: var(--border);
   --dp-primary-color: var(--accent);
 }
@@ -237,9 +237,9 @@ onBeforeUnmount(resetInteraction)
 .plan-day.can-drop { outline: 1px dashed #91a9c6; outline-offset: 4px; border-radius: 0.5rem; }
 .plan-day.is-drop-target { outline: 2px solid var(--accent); background: #eef4ff; }
 .is-dragging { opacity: 0.55; }
-.plan-day h3 { margin: 0; color: #194cac; font-size: 1.0625rem; }
-.plan-day time { display: block; margin-top: 0.125rem; color: #526580; font-size: 0.875rem; }
-.empty-day { margin: 0.75rem 0 0; color: #526580; font-size: 0.875rem; line-height: 1.5; }
+.plan-day h3 { margin: 0; color: var(--accent-text); font-size: 1.0625rem; }
+.plan-day time { display: block; margin-top: 0.125rem; color: #526580; font-size: var(--text-small); }
+.empty-day { margin: 0.75rem 0 0; color: #526580; font-size: var(--text-small); line-height: 1.5; }
 
 .day-places {
   position: relative;

@@ -42,7 +42,7 @@ const panel = useTemplateRef('panel')
 .side-panel--inset {
   margin-block: var(--panel-gap);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-card);
 }
 
 .side-panel--fixed-header {

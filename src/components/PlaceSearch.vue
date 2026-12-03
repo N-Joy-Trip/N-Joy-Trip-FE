@@ -128,7 +128,7 @@ function clearSearch() {
 .search-controls-content {
   align-self: end;
   min-height: 0;
-  padding: 0.875rem 0.875rem 0.625rem;
+  padding: var(--space-panel) var(--space-panel) 0.625rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
@@ -144,8 +144,8 @@ function clearSearch() {
   gap: 0.65rem;
   padding-inline: 0.75rem 0.375rem;
   border: 1px solid var(--border);
-  border-radius: 0.625rem;
-  background: #f8fafd;
+  border-radius: var(--radius-control);
+  background: var(--surface-field);
   color: #40546c;
 }
 
@@ -196,13 +196,13 @@ function clearSearch() {
   border-radius: 2rem;
   background: var(--surface);
   color: #40546c;
-  font-size: 0.875rem;
+  font-size: var(--text-small);
   white-space: nowrap;
 }
 
 .category:hover { border-color: #91a9c6; }
-.category[aria-pressed='true'] { border-color: #a1bded; background: #eaf2ff; color: #194cac; font-weight: 700; }
-.result-count { margin: 0.75rem 0 0; color: #536476; font-size: 0.875rem; }
+.category[aria-pressed='true'] { border-color: #a1bded; background: var(--accent-subtle); color: var(--accent-text); font-weight: 700; }
+.result-count { margin: 0.75rem 0 0; color: #536476; font-size: var(--text-small); }
 
 .results {
   min-height: 0;
@@ -219,7 +219,7 @@ function clearSearch() {
   display: grid;
   width: 100%;
   gap: 0.375rem;
-  padding: 0.875rem;
+  padding: var(--space-panel);
   border: 0;
   background: var(--surface);
   color: inherit;
@@ -230,8 +230,8 @@ function clearSearch() {
 .place-result:focus-visible { outline-offset: -3px; }
 
 .result-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; }
-.result-heading strong { color: #194cac; overflow-wrap: anywhere; }
-.result-heading > span, .area { color: #536476; font-size: 0.875rem; }
+.result-heading strong { color: var(--accent-text); overflow-wrap: anywhere; }
+.result-heading > span, .area { color: #536476; font-size: var(--text-small); }
 .description { font-size: 0.9375rem; line-height: 1.5; }
 
 .result-photo { margin-top: 0.375rem; }
