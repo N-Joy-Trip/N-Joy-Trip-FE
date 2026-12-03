@@ -5,6 +5,7 @@ defineProps<{
   title: string
   closeLabel: string
   inset?: boolean
+  fixedHeader?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -12,7 +13,11 @@ const titleId = useId()
 </script>
 
 <template>
-  <aside class="side-panel" :class="{ 'side-panel--inset': inset }" :aria-labelledby="titleId">
+  <aside
+    class="side-panel"
+    :class="{ 'side-panel--inset': inset, 'side-panel--fixed-header': fixedHeader }"
+    :aria-labelledby="titleId"
+  >
     <header>
       <h2 :id="titleId">{{ title }}</h2>
       <button class="close-button" type="button" :aria-label="closeLabel" @click="emit('close')">
@@ -37,6 +42,14 @@ const titleId = useId()
   border: 1px solid var(--border);
   border-radius: 0.75rem;
 }
+
+.side-panel--fixed-header {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.side-panel--fixed-header > header { flex: none; }
 
 header {
   display: flex;

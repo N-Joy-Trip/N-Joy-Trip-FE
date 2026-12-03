@@ -67,6 +67,7 @@ async function closeChat() {
         v-show="activeMenu"
         id="menu-panel"
         :title="activeMenu ?? ''"
+        :fixed-header="activeMenu === 'Place'"
         close-label="메뉴 패널 닫기"
         @close="emit('close-menu')"
       >

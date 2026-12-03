@@ -66,10 +66,15 @@ function clearSearch() {
 </template>
 
 <style scoped>
+.place-search {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .search-controls {
-  position: sticky;
-  z-index: 1;
-  top: 0;
+  flex: none;
   padding: 0.875rem 0.875rem 0.625rem;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
@@ -142,7 +147,14 @@ function clearSearch() {
 .category[aria-pressed='true'] { border-color: #a1bded; background: #eaf2ff; color: #194cac; font-weight: 700; }
 .result-count { margin: 0.75rem 0 0; color: #536476; font-size: 0.875rem; }
 
-.results { margin: 0; padding: 0; list-style: none; }
+.results {
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+}
 .results li + li { border-top: 1px solid var(--border); }
 
 .place-result {
