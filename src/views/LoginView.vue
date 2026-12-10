@@ -1,19 +1,12 @@
 <script setup lang="ts">
-import { RouterLink, useRouter } from 'vue-router'
+import { RouterLink, useRoute } from 'vue-router'
 import googleLogo from '../assets/google-g.png'
-import { demoLoginEnabled, useDemoSession } from '../auth/demoSession'
+import { useSession } from '../auth/session'
 import AccountLayout from '../components/AccountLayout.vue'
 import BrandLogo from '../components/BrandLogo.vue'
 
-const router = useRouter()
-const { signIn } = useDemoSession()
-
-function login() {
-  if (!demoLoginEnabled) return
-
-  signIn()
-  return router.replace({ name: 'my-page' })
-}
+const route = useRoute()
+const { login } = useSession()
 </script>
 
 <template>
@@ -23,16 +16,12 @@ function login() {
     <button
       class="google-button"
       type="button"
-      :disabled="!demoLoginEnabled"
-      aria-describedby="login-status"
       @click="login"
     >
       <img :src="googleLogo" alt="" width="18" height="18" />
       Google 계정으로 로그인
     </button>
-    <p id="login-status" class="login-status">
-      {{ demoLoginEnabled ? '개발 미리보기에서는 데모 계정으로 연결됩니다.' : 'Google 로그인 연결을 준비 중입니다.' }}
-    </p>
+    <p v-if="route.query.error" class="login-status" role="alert">Google 로그인에 실패했습니다. 다시 시도해 주세요.</p>
     <RouterLink class="planner-link" :to="{ name: 'planner' }">메인 화면으로 돌아가기</RouterLink>
   </AccountLayout>
 </template>

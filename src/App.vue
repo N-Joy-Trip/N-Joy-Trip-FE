@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watchEffect } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
-import { useDemoSession } from './auth/demoSession'
+import { useSession } from './auth/session'
 import BrandLogo from './components/BrandLogo.vue'
 import { plannerMenus as menus, type PlannerMenu } from './plannerMenus'
 import { findDemoTrip } from './trips/demoTrips'
@@ -33,7 +33,7 @@ function toggleTheme() {
 }
 
 const route = useRoute()
-const { profile } = useDemoSession()
+const { member } = useSession()
 const menusByPlanner = reactive(new Map<string, PlannerMenu | null>())
 const showSidebar = computed(() => route.meta.hideSidebar !== true)
 const trip = computed(() => findDemoTrip(route.params.tripId))
@@ -91,10 +91,10 @@ function toggleMenu(menu: PlannerMenu) {
         </button>
         <RouterLink
           class="profile-button"
-          :to="{ name: profile ? 'my-page' : 'login' }"
-          :aria-label="profile ? '마이페이지' : '로그인'"
+          :to="{ name: member ? 'my-page' : 'login' }"
+          :aria-label="member ? '마이페이지' : '로그인'"
         >
-          <img v-if="profile" class="profile-image" :src="profile.avatarUrl" alt="" />
+          <span v-if="member" class="profile-initial" aria-hidden="true">{{ member.nickname.charAt(0) }}</span>
           <span v-else class="profile-icon" aria-hidden="true"></span>
         </RouterLink>
       </div>
@@ -339,11 +339,7 @@ a { color: var(--accent-text); }
 .profile-button { overflow: hidden; }
 .profile-button:hover, .profile-button[aria-current='page'] { border-color: var(--accent); }
 
-.profile-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
+.profile-initial { font-size: 1rem; font-weight: 700; }
 
 .profile-icon {
   display: flex;
