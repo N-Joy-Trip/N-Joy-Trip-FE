@@ -94,7 +94,8 @@ function toggleMenu(menu: PlannerMenu) {
           :to="{ name: member ? 'my-page' : 'login' }"
           :aria-label="member ? '마이페이지' : '로그인'"
         >
-          <span v-if="member" class="profile-initial" aria-hidden="true">{{ member.nickname.charAt(0) }}</span>
+          <img v-if="member?.imageUrl" :src="member.imageUrl" alt="" class="profile-photo" />
+          <span v-else-if="member" class="profile-initial" aria-hidden="true">{{ member.nickname.charAt(0) }}</span>
           <span v-else class="profile-icon" aria-hidden="true"></span>
         </RouterLink>
       </div>
@@ -340,6 +341,7 @@ a { color: var(--accent-text); }
 .profile-button:hover, .profile-button[aria-current='page'] { border-color: var(--accent); }
 
 .profile-initial { font-size: 1rem; font-weight: 700; }
+.profile-photo { width: 100%; height: 100%; object-fit: cover; }
 
 .profile-icon {
   display: flex;
