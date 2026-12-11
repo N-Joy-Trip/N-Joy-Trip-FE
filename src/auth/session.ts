@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 import { apiBaseUrl, apiRequest } from '../api/client'
 
-export type Member = { id: number; nickname: string; role: 'USER' | 'ADMIN'; status: 'ACTIVATED' | 'PENDING' }
+export type Member = { id: number; imageUrl: string | null; nickname: string; role: 'USER' | 'ADMIN'; status: 'ACTIVATED' | 'PENDING' }
 
 const member = shallowRef<Member | null>(null)
 let loaded = false
@@ -33,9 +33,9 @@ export function useSession() {
       loaded = false
       await loadMember()
     },
-    updateNickname: async (nickname: string) => {
+    updateProfile: async (nickname: string, imageUrl: string | null) => {
       await apiRequest<void>('/api/members/me', {
-        method: 'PATCH', body: JSON.stringify({ nickname, imageUrl: null }),
+        method: 'PATCH', body: JSON.stringify({ nickname, imageUrl }),
       })
       loaded = false
       await loadMember()
