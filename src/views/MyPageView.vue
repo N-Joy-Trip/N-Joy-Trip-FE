@@ -131,6 +131,7 @@ async function signOut() {
         </form>
       </section>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
+      <RouterLink v-if="member?.role === 'ADMIN'" :to="{ name: 'attraction-admin' }">관광지 관리</RouterLink>
       <footer class="page-footer">
         <button class="logout-button" type="button" :disabled="pending" @click="signOut">로그아웃</button>
       </footer>
