@@ -8,7 +8,7 @@ export interface Place {
   category: PlaceCategory
   area: string
   description?: string
-  photoIndex: number
+  photoIndex?: number
   x: number
   y: number
   address?: string
@@ -16,6 +16,8 @@ export interface Place {
   closedDays?: string
   phone?: string
   parking?: boolean
+  imageUrl?: string
+  articles?: { url: string; title: string }[]
 }
 
 export interface MapBounds {
@@ -70,18 +72,3 @@ export const demoPlaces: readonly Place[] = [
     description: '계곡과 숲을 따라 걷는 산책길이에요.', photoIndex: 7, x: 0.2, y: 0.47,
   },
 ]
-
-function normalizeSearch(text: string) {
-  return text.toLowerCase().replace(/\s+/g, '')
-}
-
-export function findPlacesInBounds(bounds: MapBounds, query: string, category?: PlaceCategory) {
-  const keyword = normalizeSearch(query)
-
-  return demoPlaces.filter((place) =>
-    place.x >= bounds.left && place.x <= bounds.right &&
-    place.y >= bounds.top && place.y <= bounds.bottom &&
-    (!category || place.category === category) &&
-    normalizeSearch([place.name, place.category, place.area, place.address, place.description].join(' ')).includes(keyword),
-  )
-}
