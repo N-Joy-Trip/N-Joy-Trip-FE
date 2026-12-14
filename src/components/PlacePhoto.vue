@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import photos from '../assets/demo-place-photos.jpg'
 
-defineProps<{ index: number; label?: string }>()
+defineProps<{ index?: number; label?: string; url?: string }>()
 </script>
 
 <template>
@@ -9,8 +9,9 @@ defineProps<{ index: number; label?: string }>()
     <span
       class="photo"
       :style="{
-        backgroundImage: `url(${photos})`,
-        backgroundPosition: `${(index % 2) * 100}% ${Math.floor(index / 2) * 100 / 3}%`,
+        backgroundImage: url ? `url(${url})` : index === undefined ? 'none' : `url(${photos})`,
+        backgroundPosition: index === undefined || url ? 'center' : `${(index % 2) * 100}% ${Math.floor(index / 2) * 100 / 3}%`,
+        backgroundSize: index === undefined || url ? 'cover' : '200% 400%',
       }"
     ></span>
   </span>
