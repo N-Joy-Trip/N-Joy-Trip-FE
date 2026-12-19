@@ -5,6 +5,7 @@ import LoginView from './views/LoginView.vue'
 import MyPageView from './views/MyPageView.vue'
 import OnboardingView from './views/OnboardingView.vue'
 import PlannerView from './views/PlannerView.vue'
+import AttractionAdminView from './views/AttractionAdminView.vue'
 
 export const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -14,6 +15,7 @@ export const router = createRouter({
     { path: '/login', name: 'login', component: LoginView, meta: { hideSidebar: true } },
     { path: '/onboarding', name: 'onboarding', component: OnboardingView, meta: { hideSidebar: true } },
     { path: '/mypage', name: 'my-page', component: MyPageView, meta: { hideSidebar: true } },
+    { path: '/admin/attractions', name: 'attraction-admin', component: AttractionAdminView, meta: { hideSidebar: true } },
     { path: '/:pathMatch(.*)*', redirect: { name: 'planner' } },
   ],
 })
@@ -25,6 +27,7 @@ router.beforeEach(async (to) => {
   const { member } = useSession()
 
   if ((to.name === 'my-page' || to.name === 'trip') && !member.value) return { name: 'login' }
+  if (to.name === 'attraction-admin' && member.value?.role !== 'ADMIN') return { name: 'planner' }
   if (to.name === 'login' && member.value) return { name: 'my-page' }
   if (to.name === 'trip' && !findDemoTrip(to.params.tripId)) return { name: 'my-page' }
 })

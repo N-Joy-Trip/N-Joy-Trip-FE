@@ -3,8 +3,8 @@ import { ref, useTemplateRef, watch } from 'vue'
 import { placeCategories, type Place, type PlaceCategory } from '../places/demoPlaces'
 import PlacePhoto from './PlacePhoto.vue'
 
-const props = defineProps<{ places: readonly Place[]; selectedPlaceId?: string; detailsPanelId: string }>()
-const emit = defineEmits<{ 'select-place': [place: Place] }>()
+const props = defineProps<{ places: readonly Place[]; selectedPlaceId?: string; detailsPanelId: string; loading?: boolean; error?: boolean; hasMore?: boolean }>()
+const emit = defineEmits<{ 'select-place': [place: Place]; 'load-more': [] }>()
 const query = defineModel<string>('query', { required: true })
 const category = defineModel<PlaceCategory>('category')
 const searchInput = useTemplateRef('searchInput')
@@ -27,6 +27,9 @@ function updateControlsOnScroll() {
 
   const previousTop = lastScrollTop
   const top = Math.max(0, list.scrollTop)
+  if (props.hasMore && !props.loading && list.scrollHeight - top - list.clientHeight < 180) {
+    emit('load-more')
+  }
   lastScrollTop = top
 
   if (top === 0) {
@@ -62,7 +65,7 @@ function clearSearch() {
         <form class="search-field" role="search" @submit.prevent>
           <span class="search-icon" aria-hidden="true"></span>
           <label for="place-query" class="sr-only">장소 검색</label>
-          <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="장소를 검색해 보세요" />
+          <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="장소 이름으로 검색" />
           <button v-if="query" type="button" class="close-button" aria-label="검색어 지우기" @click="clearSearch">
             <span aria-hidden="true">×</span>
           </button>
@@ -80,11 +83,13 @@ function clearSearch() {
             {{ option }}
           </button>
         </div>
-        <p class="result-count" role="status">현재 지도에서 {{ places.length }}곳</p>
+        <p class="result-count" role="status">{{ places.length }}곳 불러옴</p>
       </div>
     </div>
 
-    <ul v-if="places.length" ref="resultsList" class="results" @scroll.passive="updateControlsOnScroll">
+    <p v-if="loading && !places.length" class="empty" role="status">장소를 불러오는 중이에요.</p>
+    <p v-else-if="error && !places.length" class="empty" role="alert">장소를 불러오지 못했어요. <button type="button" @click="emit('load-more')">다시 시도</button></p>
+    <ul v-else-if="places.length" ref="resultsList" class="results" @scroll.passive="updateControlsOnScroll">
       <li v-for="place in places" :key="place.id">
         <button
           class="place-result"
@@ -99,11 +104,14 @@ function clearSearch() {
           </span>
           <span v-if="place.description" class="description">{{ place.description }}</span>
           <span class="area">{{ place.area }}</span>
-          <PlacePhoto class="result-photo" :index="place.photoIndex" />
+          <PlacePhoto class="result-photo" :index="place.photoIndex" :url="place.imageUrl" />
         </button>
       </li>
     </ul>
-    <p v-else class="empty">현재 지도에서 조건에 맞는 장소를 찾지 못했어요.</p>
+    <p v-if="loading && places.length" class="empty" role="status">다음 장소를 불러오는 중이에요.</p>
+    <p v-if="error && places.length" class="empty" role="alert">다음 장소를 불러오지 못했어요. <button type="button" @click="emit('load-more')">다시 시도</button></p>
+    <p v-if="!loading && !error && !places.length" class="empty">조건에 맞는 장소를 찾지 못했어요.</p>
+    <button v-if="hasMore && places.length && !loading && !error" type="button" class="load-more" @click="emit('load-more')">장소 더 보기</button>
   </section>
 </template>
 
@@ -252,4 +260,6 @@ function clearSearch() {
 
 .result-photo { margin-top: 0.375rem; }
 .empty { margin: 0; padding: 1.25rem 0.875rem; color: var(--text-muted); line-height: 1.55; }
+.load-more { flex: none; min-height: 2.5rem; margin: .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--accent-text); font-weight: 700; }
+.load-more:hover { background: var(--surface-hover); }
 </style>
