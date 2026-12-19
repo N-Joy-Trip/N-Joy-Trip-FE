@@ -6,7 +6,7 @@ export class ApiError extends Error {
   }
 }
 
-type CsrfToken = { headerName: string }
+type CsrfToken = { headerName: string; token: string }
 
 async function readError(response: Response) {
   const body = await response.json().catch(() => null) as { message?: string } | null
@@ -17,9 +17,7 @@ async function csrfHeader() {
   const response = await fetch(`${apiBaseUrl}/api/auth/csrf`, { credentials: 'include' })
   if (!response.ok) throw await readError(response)
   const csrf = await response.json() as CsrfToken
-  const cookie = document.cookie.split('; ').find(value => value.startsWith('XSRF-TOKEN='))
-  if (!cookie) throw new ApiError(403, '보안 토큰을 받을 수 없습니다. 다시 시도해 주세요.')
-  return { [csrf.headerName]: decodeURIComponent(cookie.slice('XSRF-TOKEN='.length)) }
+  return { [csrf.headerName]: csrf.token }
 }
 
 async function send(path: string, init: RequestInit = {}) {
