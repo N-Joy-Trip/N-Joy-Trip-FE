@@ -22,7 +22,7 @@ const facts = computed(() => {
 
 <template>
   <div class="place-detail">
-    <PlacePhoto class="hero-photo" :index="place.photoIndex" :label="`${place.name} 예시 이미지`" />
+    <PlacePhoto class="hero-photo" :index="place.photoIndex" :url="place.imageUrl" :label="`${place.name} 이미지`" />
     <button
       class="add-badge"
       type="button"
@@ -47,6 +47,14 @@ const facts = computed(() => {
         </dd>
       </div>
     </dl>
+    <section v-if="place.articles?.length" class="articles" aria-label="관련 기사">
+      <h3>관련 기사</h3>
+      <ul>
+        <li v-for="article in place.articles" :key="article.url">
+          <a :href="article.url" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+        </li>
+      </ul>
+    </section>
   </div>
 </template>
 
@@ -145,6 +153,9 @@ const facts = computed(() => {
 .fact dd { margin: 0; overflow-wrap: anywhere; }
 .fact a { color: var(--accent-text); text-underline-offset: 0.18em; }
 .unknown { color: var(--text-muted); }
+.articles h3 { font-size: 0.95rem; }
+.articles ul { padding-inline-start: 1.25rem; }
+.articles li + li { margin-top: 0.5rem; }
 .fact a { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 36rem) {

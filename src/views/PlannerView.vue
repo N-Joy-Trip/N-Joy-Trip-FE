@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
 import ChatPanel from '../components/ChatPanel.vue'
 import PlaceDetail from '../components/PlaceDetail.vue'
 import PlaceSearch from '../components/PlaceSearch.vue'
 import SampleMap from '../components/SampleMap.vue'
 import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
-import { findPlacesInBounds, garden, type MapBounds, type Place, type PlaceCategory } from '../places/demoPlaces'
+import { type Place, type PlaceCategory } from '../places/demoPlaces'
+import { loadAttraction, loadAttractionPage } from '../places/attractions'
 import type { Trip } from '../trips/demoTrips'
 import { getPlanCalendar, makeInitialPlan } from '../trips/tripPlan'
 
@@ -21,12 +22,16 @@ const planEntries = ref(initialPlan.entries)
 const planCalendar = computed(() => getPlanCalendar(travelDates.value, planEntries.value))
 const highlightedDate = ref<string>()
 const selectedPlace = ref<Place>()
+const places = ref<Place[]>([])
+const placesLoading = ref(false)
+const placesError = ref(false)
+const hasMorePlaces = ref(true)
+let nextCursor: number | null = null
+let requestVersion = 0
+let searchTimer: ReturnType<typeof setTimeout> | undefined
 const query = ref('')
 const category = ref<PlaceCategory>()
-const mapBounds = ref<MapBounds>()
-const searchResults = computed(() =>
-  mapBounds.value ? findPlacesInBounds(mapBounds.value, query.value, category.value) : [],
-)
+const searchResults = computed(() => places.value)
 const mapRoutes = computed(() => props.activeMenu === 'Place' ? [] : planCalendar.value.sections.flatMap(({ day, entries }) =>
   day && entries.length ? [{ date: day.date, places: entries.map((entry) => entry.place) }] : [],
 ))
@@ -35,8 +40,45 @@ const mapPlaces = computed(() => {
 
   const places = new Map(planEntries.value.map(({ place }) => [place.id, place]))
   if (selectedPlace.value) places.set(selectedPlace.value.id, selectedPlace.value)
-  return places.size ? [...places.values()] : [garden]
+  return [...places.values()]
 })
+
+async function loadMorePlaces() {
+  if (placesLoading.value || !hasMorePlaces.value) return
+  const version = requestVersion
+  placesLoading.value = true
+  placesError.value = false
+  try {
+    const result = await loadAttractionPage(nextCursor, query.value, category.value)
+    if (version !== requestVersion) return
+    places.value.push(...result.places)
+    hasMorePlaces.value = result.hasNext
+    nextCursor = result.nextCursor
+  } catch {
+    if (version === requestVersion) placesError.value = true
+  } finally {
+    if (version === requestVersion) placesLoading.value = false
+  }
+}
+
+watch([query, category], () => {
+  clearTimeout(searchTimer)
+  requestVersion++
+  nextCursor = null
+  places.value = []
+  hasMorePlaces.value = true
+  placesLoading.value = false
+  searchTimer = setTimeout(loadMorePlaces, query.value ? 250 : 0)
+}, { immediate: true })
+
+async function selectPlace(place: Place) {
+  selectedPlace.value = place
+  try {
+    selectedPlace.value = await loadAttraction(place.id)
+  } catch {
+    // Keep the list information visible if the detail request fails.
+  }
+}
 const chatOpen = ref(false)
 const chatMounted = ref(false)
 const chat = useTemplateRef('chat')
@@ -102,8 +144,7 @@ async function closeChat() {
       :focus-selected="activeMenu === 'Place'"
       :highlighted-date="activeMenu === 'Plan' ? highlightedDate : undefined"
       details-panel-id="place-detail"
-      @bounds-change="mapBounds = $event"
-      @select-place="selectedPlace = $event"
+      @select-place="selectPlace"
     />
 
     <div v-show="activeMenu || selectedPlace" class="side-panels">
@@ -121,9 +162,13 @@ async function closeChat() {
           v-model:query="query"
           v-model:category="category"
           :places="searchResults"
+          :loading="placesLoading"
+          :error="placesError"
+          :has-more="hasMorePlaces"
           :selected-place-id="selectedPlace?.id"
           details-panel-id="place-detail"
-          @select-place="selectedPlace = $event"
+          @select-place="selectPlace"
+          @load-more="loadMorePlaces"
         />
         <PlanPanel
           v-else-if="activeMenu === 'Plan'"

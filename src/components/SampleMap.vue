@@ -128,7 +128,7 @@ onBeforeUnmount(() => observer?.disconnect())
         <span class="pin-label">{{ place.name }}</span>
       </button>
     </div>
-    <p class="map-caption">샘플 지도 · 경기 가평</p>
+    <p class="map-caption">위치 예시 · 실제 지도 미연동</p>
   </section>
 </template>
 
