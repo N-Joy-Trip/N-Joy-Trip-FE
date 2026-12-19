@@ -51,7 +51,12 @@ const facts = computed(() => {
       <h3>관련 기사</h3>
       <ul>
         <li v-for="article in place.articles" :key="article.url">
-          <a :href="article.url" target="_blank" rel="noopener noreferrer">{{ article.title }}</a>
+          <a class="article-link" :href="article.url" target="_blank" rel="noopener noreferrer">
+            <img v-if="article.imageUrl" class="article-image" :src="article.imageUrl" alt="" loading="lazy" />
+            <span v-else class="article-image article-placeholder" aria-hidden="true">NEWS</span>
+            <span class="article-title">{{ article.title }}</span>
+            <span class="article-arrow" aria-hidden="true">↗</span>
+          </a>
         </li>
       </ul>
     </section>
@@ -153,9 +158,32 @@ const facts = computed(() => {
 .fact dd { margin: 0; overflow-wrap: anywhere; }
 .fact a { color: var(--accent-text); text-underline-offset: 0.18em; }
 .unknown { color: var(--text-muted); }
-.articles h3 { font-size: 0.95rem; }
-.articles ul { padding-inline-start: 1.25rem; }
-.articles li + li { margin-top: 0.5rem; }
+.articles h3 { margin: 0 0 0.625rem; font-size: 0.95rem; }
+.articles ul { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.article-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: inherit;
+  text-decoration: none;
+}
+.article-link:hover, .article-link:focus-visible { border-color: var(--accent); background: var(--surface-hover); }
+.article-image { flex: none; width: 3.5rem; height: 3.5rem; border-radius: 0.375rem; object-fit: cover; }
+.article-placeholder {
+  display: grid;
+  place-items: center;
+  background: var(--surface-hover);
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+.article-title { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.4; font-size: var(--text-small); font-weight: 650; word-break: keep-all; }
+.article-arrow { flex: none; margin-left: auto; align-self: flex-start; color: var(--text-muted); }
 .fact a { font-variant-numeric: tabular-nums; }
 
 @media (max-width: 36rem) {

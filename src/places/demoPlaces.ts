@@ -17,7 +17,7 @@ export interface Place {
   phone?: string
   parking?: boolean
   imageUrl?: string
-  articles?: { url: string; title: string }[]
+  articles?: { url: string; title: string; imageUrl: string | null }[]
 }
 
 export interface MapBounds {
