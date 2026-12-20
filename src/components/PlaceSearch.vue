@@ -1,55 +1,33 @@
 <script setup lang="ts">
-import { ref, useTemplateRef, watch } from 'vue'
-import { placeCategories, type Place, type PlaceCategory } from '../places/demoPlaces'
+import { useTemplateRef, watch } from 'vue'
+import { placeCategories, type Place, type PlaceCategory } from '../places/place'
 import PlacePhoto from './PlacePhoto.vue'
 
-const props = defineProps<{ places: readonly Place[]; selectedPlaceId?: string; detailsPanelId: string; loading?: boolean; error?: boolean; hasMore?: boolean }>()
-const emit = defineEmits<{ 'select-place': [place: Place]; 'load-more': [] }>()
+const props = defineProps<{
+  places: readonly Place[]
+  selectedPlaceId?: string
+  detailsPanelId: string
+  loading?: boolean
+  error?: boolean
+  hasMore?: boolean
+}>()
+const emit = defineEmits<{ 'select-place': [place: Place]; 'load-more': []; search: [] }>()
 const query = defineModel<string>('query', { required: true })
 const category = defineModel<PlaceCategory>('category')
 const searchInput = useTemplateRef('searchInput')
 const resultsList = useTemplateRef('resultsList')
-const controlsCollapsed = ref(false)
-let lastScrollTop = 0
-let directionStart = 0
-let scrollDirection = 0
 
-watch(() => props.places.length, () => {
-  controlsCollapsed.value = false
-  lastScrollTop = resultsList.value?.scrollTop ?? 0
-  directionStart = lastScrollTop
-  scrollDirection = 0
+watch(() => props.selectedPlaceId, (id) => {
+  if (!id) return
+  const selected = Array.from(resultsList.value?.querySelectorAll<HTMLElement>('[data-place-id]') ?? [])
+    .find((result) => result.dataset.placeId === id)
+  selected?.scrollIntoView({ block: 'nearest' })
 }, { flush: 'post' })
 
-function updateControlsOnScroll() {
+function loadMoreNearEnd() {
   const list = resultsList.value
-  if (!list) return
-
-  const previousTop = lastScrollTop
-  const top = Math.max(0, list.scrollTop)
-  if (props.hasMore && !props.loading && list.scrollHeight - top - list.clientHeight < 180) {
-    emit('load-more')
-  }
-  lastScrollTop = top
-
-  if (top === 0) {
-    controlsCollapsed.value = false
-    directionStart = 0
-    scrollDirection = 0
-    return
-  }
-
-  // Collapsing the controls can clamp the scroll offset at the end of the list.
-  if (previousTop > list.scrollHeight - list.clientHeight + 1) return
-
-  const direction = Math.sign(top - previousTop)
-  if (direction === 0) return
-  if (direction !== scrollDirection) {
-    scrollDirection = direction
-    directionStart = previousTop
-  }
-
-  if (Math.abs(top - directionStart) >= 12) controlsCollapsed.value = direction > 0
+  if (list && props.hasMore && !props.loading && !props.error
+    && list.scrollHeight - list.scrollTop - list.clientHeight < 160) emit('load-more')
 }
 
 function clearSearch() {
@@ -59,147 +37,98 @@ function clearSearch() {
 </script>
 
 <template>
-  <section class="place-search" aria-label="장소 검색과 결과">
-    <div class="search-controls" :class="{ 'is-collapsed': controlsCollapsed }" :inert="controlsCollapsed">
-      <div class="search-controls-content">
-        <form class="search-field" role="search" @submit.prevent>
-          <span class="search-icon" aria-hidden="true"></span>
-          <label for="place-query" class="sr-only">장소 검색</label>
-          <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="장소 이름으로 검색" />
-          <button v-if="query" type="button" class="close-button" aria-label="검색어 지우기" @click="clearSearch">
-            <span aria-hidden="true">×</span>
-          </button>
-        </form>
+  <section class="place-search" aria-label="관광지 검색">
+    <div class="search-controls">
+      <form class="search-field" role="search" @submit.prevent="emit('search')">
+        <button type="submit" class="search-submit" aria-label="검색">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="5.5" />
+            <path d="m15 15 4.5 4.5" stroke-linecap="round" />
+          </svg>
+        </button>
+        <label for="place-query" class="sr-only">관광지 이름</label>
+        <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="관광지 이름으로 검색" />
+        <button v-if="query" type="button" class="clear-query" aria-label="검색어 지우기" @click="clearSearch">×</button>
+      </form>
 
-        <div class="categories" role="group" aria-label="장소 유형">
-          <button
-            v-for="option in placeCategories"
-            :key="option"
-            class="category"
-            type="button"
-            :aria-pressed="category === option"
-            @click="category = category === option ? undefined : option"
-          >
-            {{ option }}
-          </button>
-        </div>
-        <p class="result-count" role="status">{{ places.length }}곳 불러옴</p>
+      <div class="categories" role="group" aria-label="장소 유형">
+        <button class="category" type="button" :aria-pressed="!category" @click="category = undefined">전체</button>
+        <button v-for="option in placeCategories" :key="option" class="category" type="button"
+          :aria-pressed="category === option" @click="category = category === option ? undefined : option">
+          {{ option }}
+        </button>
+      </div>
+      <div class="results-heading">
+        <strong>{{ query.trim() ? '검색 결과' : '관광지' }}</strong>
+        <span v-if="places.length">{{ places.length }}곳<span v-if="hasMore"> 이상</span></span>
       </div>
     </div>
 
-    <p v-if="loading && !places.length" class="empty" role="status">장소를 불러오는 중이에요.</p>
-    <p v-else-if="error && !places.length" class="empty" role="alert">장소를 불러오지 못했어요. <button type="button" @click="emit('load-more')">다시 시도</button></p>
-    <ul v-else-if="places.length" ref="resultsList" class="results" @scroll.passive="updateControlsOnScroll">
+    <ul ref="resultsList" class="results" :aria-busy="loading" @scroll.passive="loadMoreNearEnd">
       <li v-for="place in places" :key="place.id">
-        <button
-          class="place-result"
-          type="button"
-          :aria-expanded="selectedPlaceId === place.id"
-          :aria-controls="detailsPanelId"
-          @click="emit('select-place', place)"
-        >
-          <span class="result-heading">
+        <button class="place-result" type="button" :data-place-id="place.id"
+          :aria-expanded="selectedPlaceId === place.id" :aria-controls="detailsPanelId" @click="emit('select-place', place)">
+          <span class="result-copy">
+            <span class="result-category">{{ place.category }}</span>
             <strong>{{ place.name }}</strong>
-            <span>{{ place.category }}</span>
+            <span class="address">{{ place.address || place.area }}</span>
           </span>
-          <span v-if="place.description" class="description">{{ place.description }}</span>
-          <span class="area">{{ place.area }}</span>
-          <PlacePhoto class="result-photo" :index="place.photoIndex" :url="place.imageUrl" />
+          <PlacePhoto v-if="place.imageUrl" class="result-photo" :url="place.imageUrl" />
         </button>
       </li>
+      <li v-if="loading" class="result-status" role="status">관광지를 불러오는 중이에요.</li>
+      <li v-else-if="error" class="result-status" role="alert">
+        관광지를 불러오지 못했어요.
+        <button type="button" @click="emit('load-more')">다시 시도</button>
+      </li>
+      <li v-else-if="!places.length" class="result-status">조건에 맞는 관광지를 찾지 못했어요.</li>
+      <li v-else-if="hasMore" class="result-status">
+        <button type="button" @click="emit('load-more')">관광지 더 보기</button>
+      </li>
     </ul>
-    <p v-if="loading && places.length" class="empty" role="status">다음 장소를 불러오는 중이에요.</p>
-    <p v-if="error && places.length" class="empty" role="alert">다음 장소를 불러오지 못했어요. <button type="button" @click="emit('load-more')">다시 시도</button></p>
-    <p v-if="!loading && !error && !places.length" class="empty">조건에 맞는 장소를 찾지 못했어요.</p>
-    <button v-if="hasMore && places.length && !loading && !error" type="button" class="load-more" @click="emit('load-more')">장소 더 보기</button>
   </section>
 </template>
 
 <style scoped>
-.place-search {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.search-controls {
-  display: grid;
-  flex: none;
-  grid-template-rows: minmax(0, 1fr);
-  overflow: hidden;
-  transition: grid-template-rows var(--motion-fast) var(--motion-standard);
-}
-
-.search-controls.is-collapsed { grid-template-rows: minmax(0, 0fr); }
-
-.search-controls-content {
-  align-self: end;
-  min-height: 0;
-  padding: var(--space-panel) var(--space-panel) 0.625rem;
-  border-bottom: 1px solid var(--border);
-  background: var(--surface);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .search-controls { transition: none; }
-}
-
+.place-search { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+.search-controls { flex: none; padding: 0.875rem 0.875rem 0.625rem; border-bottom: 1px solid var(--border); }
 .search-field {
   display: flex;
-  min-height: 2.875rem;
+  min-height: 3rem;
   align-items: center;
-  gap: 0.65rem;
-  padding-inline: 0.75rem 0.375rem;
+  padding: 0.15rem 0.375rem;
   border: 1px solid var(--border);
-  border-radius: var(--radius-control);
+  border-radius: 0.875rem;
   background: var(--surface-field);
-  color: var(--text-muted);
 }
-
-.search-field:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-
-.search-icon {
-  position: relative;
-  flex: 0 0 0.825rem;
-  height: 0.825rem;
-  margin-right: 0.15rem;
-  border: 1.5px solid currentColor;
-  border-radius: 50%;
-}
-
-.search-icon::after {
-  position: absolute;
-  right: -0.27rem;
-  bottom: -0.125rem;
-  width: 0.4rem;
-  height: 1.5px;
-  transform: rotate(45deg);
-  background: currentColor;
-  content: '';
-}
-
-.search-field input {
-  flex: 1;
-  min-width: 0;
-  min-height: 2.5rem;
+.search-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-subtle); }
+.search-field input { flex: 1; min-width: 0; border: 0; outline: none; background: transparent; color: var(--text); }
+.search-field input::-webkit-search-cancel-button { display: none; }
+.search-submit, .clear-query {
+  display: grid;
+  flex: 0 0 2.25rem;
+  height: 2.25rem;
+  place-items: center;
   padding: 0;
   border: 0;
-  outline: none;
+  border-radius: 0.5rem;
   background: transparent;
-  color: var(--text);
+  color: var(--accent-text);
 }
-
-.search-field input::-webkit-search-cancel-button { display: none; }
-
-.categories { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-top: 0.75rem; }
-
+.clear-query { color: var(--text-muted); font-size: 1.35rem; }
+.search-submit:hover, .clear-query:hover { background: var(--accent-subtle); }
+.categories {
+  display: flex;
+  gap: 0.4rem;
+  margin: 0.8rem -0.125rem 0;
+  padding: 0.125rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
 .category {
+  flex: none;
   min-height: 2rem;
-  padding: 0.2rem 0.625rem;
+  padding: 0.2rem 0.65rem;
   border: 1px solid var(--border);
   border-radius: 2rem;
   background: var(--surface);
@@ -207,59 +136,33 @@ function clearSearch() {
   font-size: var(--text-small);
   white-space: nowrap;
 }
-
-.category:hover { border-color: var(--border-strong); }
-.category[aria-pressed='true'] { border-color: var(--border-strong); background: var(--accent-subtle); color: var(--accent-text); font-weight: 700; }
-.result-count { margin: 0.75rem 0 0; color: var(--text-muted); font-size: var(--text-small); font-variant-numeric: tabular-nums; }
-
-.results {
-  min-height: 0;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  overflow-anchor: none;
-  overscroll-behavior-y: contain;
-  list-style: none;
-}
-.results li + li { border-top: 1px solid var(--border); }
-
+.category[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent-text); font-weight: 700; }
+.results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-top: 0.75rem; }
+.results-heading > span { color: var(--text-muted); font-size: var(--text-small); }
+.results { flex: 1; min-height: 0; margin: 0; padding: 0.35rem 0.5rem; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; }
+.results li + li { margin-top: 0.25rem; }
 .place-result {
-  position: relative;
-  display: grid;
+  display: flex;
   width: 100%;
-  gap: 0.375rem;
-  padding: var(--space-panel);
-  border: 0;
+  min-height: 5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.7rem;
+  border: 1px solid transparent;
+  border-radius: 0.875rem;
   background: var(--surface);
-  color: inherit;
+  color: var(--text);
   text-align: start;
 }
-
 .place-result:hover { background: var(--surface-hover); }
-.place-result[aria-expanded='true'] {
-  background: var(--place-selection-fill);
-  box-shadow: inset 3px 0 var(--place-selection-edge);
-}
-.place-result:focus-visible { outline-offset: -3px; }
-
-.result-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.5rem; padding-inline-end: 1em; }
-.result-heading strong { overflow-wrap: anywhere; }
-.place-result::after {
-  position: absolute;
-  inset-block-start: calc(var(--space-panel) + 0.35em);
-  inset-inline-end: var(--space-panel);
-  width: 0.45em;
-  height: 0.45em;
-  border-block-start: 2px solid var(--text-muted);
-  border-inline-end: 2px solid var(--text-muted);
-  transform: rotate(45deg);
-  content: '';
-}
-.result-heading > span, .area { color: var(--text-muted); font-size: var(--text-small); }
-.description { font-size: 0.9375rem; line-height: 1.5; }
-
-.result-photo { margin-top: 0.375rem; }
-.empty { margin: 0; padding: 1.25rem 0.875rem; color: var(--text-muted); line-height: 1.55; }
-.load-more { flex: none; min-height: 2.5rem; margin: .75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); background: var(--surface); color: var(--accent-text); font-weight: 700; }
-.load-more:hover { background: var(--surface-hover); }
+.place-result[aria-expanded='true'] { border-color: var(--place-selection-edge); background: var(--place-selection-fill); }
+.result-copy { display: grid; min-width: 0; gap: 0.2rem; }
+.result-copy strong { line-height: 1.35; overflow-wrap: anywhere; }
+.result-category { color: var(--accent-text); font-size: 0.75rem; font-weight: 700; }
+.address { color: var(--text-muted); font-size: var(--text-small); overflow-wrap: anywhere; }
+.result-photo { --place-photo-height: 3.5rem; width: 3.5rem; flex: 0 0 3.5rem; }
+.result-status { padding: 0.8rem 0.5rem; color: var(--text-muted); font-size: var(--text-small); text-align: center; }
+.result-status button { padding: 0.4rem; border: 0; border-radius: 0.5rem; background: var(--accent-subtle); color: var(--accent-text); }
+@media (max-width: 34rem) { .result-photo { display: none; } }
 </style>

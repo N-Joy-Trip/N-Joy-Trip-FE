@@ -1,6 +1,6 @@
 import { eachDayOfInterval, format, parseISO } from 'date-fns'
 import { ko } from 'date-fns/locale'
-import type { Place } from '../places/demoPlaces'
+import type { Place } from '../places/place'
 
 export type TravelDates = [start: string, end: string] | null
 

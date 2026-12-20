@@ -1,5 +1,5 @@
 import { apiRequest } from '../api/client'
-import type { Place, PlaceCategory } from './demoPlaces'
+import type { Place, PlaceCategory } from './place'
 
 export type AttractionType = 'TOURIST_SPOT' | 'CULTURAL_FACILITY' | 'FESTIVAL' | 'LEISURE_SPORTS'
   | 'ACCOMMODATION' | 'SHOPPING' | 'RESTAURANT'
@@ -18,10 +18,11 @@ export interface AttractionResponse {
   closedDays: string | null
   phoneNumber: string | null
   parkingAvailable: boolean | null
+  operatingFacts?: { label: string; value: string }[]
   articles: { url: string; title: string; imageUrl: string | null; publishedAt: string | null }[]
 }
 
-export type AttractionInput = Omit<AttractionResponse, 'id'>
+export type AttractionInput = Omit<AttractionResponse, 'id' | 'operatingFacts'>
 
 interface AttractionSummary {
   attractionId: number
@@ -60,18 +61,17 @@ function toPlace(attraction: AttractionSummary): Place {
     category: categoryByType[attraction.type],
     area: attraction.address,
     imageUrl: attraction.imageUrl ?? undefined,
-    x: Math.min(0.95, Math.max(0.05, (attraction.longitude - 124) / 8)),
-    y: Math.min(0.95, Math.max(0.05, (39 - attraction.latitude) / 6)),
+    location: { latitude: attraction.latitude, longitude: attraction.longitude },
     address: attraction.address,
   }
 }
 
-export async function loadAttractionPage(cursor: number | null, name: string, category?: PlaceCategory) {
+export async function loadAttractionPage(cursor: number | null, name: string, category?: PlaceCategory, signal?: AbortSignal) {
   const params = new URLSearchParams({ size: '20' })
   if (cursor !== null) params.set('cursor', String(cursor))
   if (name.trim()) params.set('name', name.trim())
   if (category) params.set('type', typeByCategory[category])
-  const result = await apiRequest<AttractionPage>(`/api/attractions?${params}`)
+  const result = await apiRequest<AttractionPage>(`/api/attractions?${params}`, { signal })
   return { places: result.content.map(toPlace), nextCursor: result.nextCursor, hasNext: result.hasNext }
 }
 
@@ -84,6 +84,7 @@ export async function loadAttraction(id: string): Promise<Place> {
     closedDays: attraction.closedDays ?? undefined,
     phone: attraction.phoneNumber ?? undefined,
     parking: attraction.parkingAvailable ?? undefined,
+    operatingFacts: attraction.operatingFacts,
     articles: attraction.articles,
   }
 }
