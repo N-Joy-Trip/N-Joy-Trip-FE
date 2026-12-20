@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onActivated, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { loadKakaoMaps, type KakaoMap, type KakaoMaps, type MapOverlay } from '../map/kakao'
-import type { Place } from '../places/place'
+import type { MapViewport, Place } from '../places/place'
 
 const props = defineProps<{
   places: readonly Place[]
@@ -10,8 +10,12 @@ const props = defineProps<{
   selectedPlace?: Place
   detailsPanelId?: string
   searchKey: string
+  regionalSearch?: boolean
+  scope?: MapViewport
+  focusPlace?: Place
 }>()
-const emit = defineEmits<{ 'select-place': [place: Place] }>()
+const emit = defineEmits<{ 'select-place': [place: Place];
+  'search-location': [viewport: MapViewport] }>()
 
 const appKey = import.meta.env.VITE_KAKAO_MAP_APP_KEY?.trim()
 const status = ref<'idle' | 'loading' | 'ready' | 'error'>(appKey ? 'loading' : 'idle')
@@ -126,17 +130,38 @@ function fitPlaces() {
       const point = position(place)
       if (point) bounds.extend(point)
     })
-    const overlayWidth = canvas.value?.closest('.planner')?.querySelector('.side-panels')?.getBoundingClientRect().width ?? 0
-    const leftPadding = Math.min(overlayWidth + 48, (canvas.value?.clientWidth ?? 0) * 0.46)
-    map.setBounds(bounds, 64, 72, 64, leftPadding)
+    fitBounds(bounds)
   }
   shouldFit = false
+}
+
+function fitBounds(bounds: ReturnType<KakaoMap['getBounds']>) {
+  if (!map || !canvas.value) return
+  const padding = Math.round(Math.min(48, canvas.value.clientWidth * 0.12, canvas.value.clientHeight * 0.12))
+  map.setBounds(bounds, padding, padding, padding, padding)
 }
 
 function zoom(change: number) {
   if (!map) return
   const level = Math.min(13, Math.max(1, map.getLevel() + change))
   map.setLevel(level)
+}
+
+function viewport(): MapViewport | undefined {
+  if (!map) return
+  const bounds = map.getBounds()
+  const southWest = bounds.getSouthWest()
+  const northEast = bounds.getNorthEast()
+  const center = map.getCenter()
+  return {
+    north: northEast.getLat(), south: southWest.getLat(), east: northEast.getLng(), west: southWest.getLng(),
+    latitude: center.getLat(), longitude: center.getLng(),
+  }
+}
+
+function searchLocation() {
+  const bounds = viewport()
+  if (bounds) emit('search-location', bounds)
 }
 
 async function initialize() {
@@ -150,18 +175,32 @@ async function initialize() {
     status.value = 'ready'
     drawRoutes()
     drawMarkers()
-    fitPlaces()
-    observer = new ResizeObserver(() => map?.relayout())
+    if (!props.scope) fitPlaces()
+    observer = new ResizeObserver(relayoutMap)
     observer.observe(canvas.value)
   } catch {
     if (!disposed) status.value = 'error'
   }
 }
 
-watch(() => props.searchKey, () => { shouldFit = true })
+function relayoutMap() {
+  if (!map) return
+  const center = map.getCenter()
+  map.relayout()
+  map.setCenter(center)
+}
+
+watch(() => props.searchKey, () => { shouldFit = !props.scope })
+watch(() => props.focusPlace, (place) => {
+  const point = position(place)
+  if (!map || !point) return
+  shouldFit = false
+  map.setLevel(5)
+  map.setCenter(point)
+})
 watch(mappedPlaces, () => {
   drawMarkers()
-  if (shouldFit && !props.selectedPlace) fitPlaces()
+  if (shouldFit && !props.selectedPlace && !props.scope) fitPlaces()
 }, { flush: 'post' })
 watch(() => props.selectedPlace?.id, drawMarkers, { flush: 'post' })
 watch(() => [props.routes, props.highlightedDate], () => {
@@ -171,8 +210,8 @@ watch(() => [props.routes, props.highlightedDate], () => {
 onMounted(() => { void initialize() })
 onActivated(() => {
   requestAnimationFrame(() => {
-    map?.relayout()
-    if (shouldFit && !props.selectedPlace) fitPlaces()
+    relayoutMap()
+    if (shouldFit && !props.selectedPlace && !props.scope) fitPlaces()
   })
 })
 onBeforeUnmount(() => {
@@ -186,6 +225,14 @@ onBeforeUnmount(() => {
 <template>
   <section class="attraction-map" aria-label="관광지 지도">
     <div ref="canvas" class="map-canvas" :class="{ 'is-ready': status === 'ready' }"></div>
+
+    <button v-if="status === 'ready' && regionalSearch" type="button" class="region-search" @click="searchLocation">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M20 7v5h-5M4 17v-5h5" stroke-linecap="round" stroke-linejoin="round" />
+        <path d="M6 8a7 7 0 0 1 12-1l2 5M4 12l2 5a7 7 0 0 0 12-1" stroke-linecap="round" />
+      </svg>
+      이 위치에서 검색
+    </button>
 
     <div v-if="status === 'ready'" class="map-tools" role="group" aria-label="지도 조작">
       <button type="button" class="map-tool fit-tool" aria-label="표시된 관광지 한눈에 보기" title="표시된 관광지 한눈에 보기" :disabled="!mappedPlaces.length" @click="fitPlaces">
@@ -209,10 +256,10 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.attraction-map { position: absolute; inset: 0; overflow: hidden; background: var(--canvas); }
+.attraction-map { grid-area: map; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--canvas); }
 .map-canvas {
   position: absolute;
-  inset: 0 0 0 var(--rail-width);
+  inset: 0;
   visibility: hidden;
 }
 .map-canvas.is-ready { visibility: visible; }
@@ -222,6 +269,27 @@ onBeforeUnmount(() => {
   top: var(--space-edge);
   right: var(--space-edge);
 }
+.region-search {
+  position: absolute;
+  z-index: 4;
+  bottom: var(--space-edge);
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.5rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid var(--border);
+  border-radius: 2rem;
+  background: var(--surface);
+  box-shadow: var(--panel-shadow);
+  color: var(--accent-text);
+  font-size: var(--text-small);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.region-search:hover { background: var(--accent-subtle); }
 .map-tools { display: flex; flex-direction: column; gap: 0.625rem; }
 .fit-tool, .zoom-tools, .map-notice {
   overflow: hidden;
@@ -247,7 +315,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  max-width: calc(100% - var(--rail-width) - 2 * var(--space-edge));
+  max-width: calc(100% - 2 * var(--space-edge));
   padding: 0.7rem 0.875rem;
   color: var(--text-muted);
   font-size: var(--text-small);

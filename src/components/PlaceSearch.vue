@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useTemplateRef, watch } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import { placeCategories, type Place, type PlaceCategory } from '../places/place'
 import PlacePhoto from './PlacePhoto.vue'
 
@@ -10,12 +10,62 @@ const props = defineProps<{
   loading?: boolean
   error?: boolean
   hasMore?: boolean
+  enhanced?: boolean
+  suggestions?: readonly Place[]
 }>()
-const emit = defineEmits<{ 'select-place': [place: Place]; 'load-more': []; search: [] }>()
+const emit = defineEmits<{
+  'select-place': [place: Place]; 'load-more': []; search: []
+  'select-suggestion': [place: Place]
+}>()
 const query = defineModel<string>('query', { required: true })
 const category = defineModel<PlaceCategory>('category')
 const searchInput = useTemplateRef('searchInput')
 const resultsList = useTemplateRef('resultsList')
+const suggestionsOpen = ref(false)
+const activeSuggestion = ref(-1)
+const isComposing = ref(false)
+const visibleSuggestions = computed(() => suggestionsOpen.value && !isComposing.value && (props.suggestions?.length ?? 0) > 0)
+const activeSuggestionId = computed(() =>
+  visibleSuggestions.value && activeSuggestion.value >= 0 ? `place-suggestion-${activeSuggestion.value}` : undefined,
+)
+watch(() => props.suggestions, () => { activeSuggestion.value = -1 })
+
+function chooseSuggestion(place: Place) {
+  suggestionsOpen.value = false
+  activeSuggestion.value = -1
+  emit('select-suggestion', place)
+}
+
+function submit() {
+  if (isComposing.value) return
+  const place = visibleSuggestions.value ? props.suggestions?.[activeSuggestion.value] : undefined
+  if (place) {
+    chooseSuggestion(place)
+    return
+  }
+  suggestionsOpen.value = false
+  emit('search')
+}
+
+function onSearchKey(event: KeyboardEvent) {
+  if (event.isComposing || isComposing.value) return
+  if (event.key === 'Escape') {
+    suggestionsOpen.value = false
+    return
+  }
+  if (!visibleSuggestions.value || !props.suggestions) return
+  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    event.preventDefault()
+    const size = props.suggestions.length
+    const next = activeSuggestion.value === -1 && event.key === 'ArrowUp' ? size - 1
+      : activeSuggestion.value + (event.key === 'ArrowDown' ? 1 : -1)
+    activeSuggestion.value = next < 0 ? size - 1 : next % size
+  }
+}
+
+function formatDistance(km: number) {
+  return km < 1 ? `${Math.round(km * 1000)}m` : `${km.toFixed(1)}km`
+}
 
 watch(() => props.selectedPlaceId, (id) => {
   if (!id) return
@@ -32,6 +82,7 @@ function loadMoreNearEnd() {
 
 function clearSearch() {
   query.value = ''
+  if (props.enhanced) emit('search')
   searchInput.value?.focus()
 }
 </script>
@@ -39,17 +90,32 @@ function clearSearch() {
 <template>
   <section class="place-search" aria-label="관광지 검색">
     <div class="search-controls">
-      <form class="search-field" role="search" @submit.prevent="emit('search')">
+      <form class="search-field" role="search" @submit.prevent="submit">
         <button type="submit" class="search-submit" aria-label="검색">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <circle cx="10.5" cy="10.5" r="5.5" />
             <path d="m15 15 4.5 4.5" stroke-linecap="round" />
           </svg>
         </button>
-        <label for="place-query" class="sr-only">관광지 이름</label>
-        <input id="place-query" ref="searchInput" v-model="query" type="search" placeholder="관광지 이름으로 검색" />
+        <label for="place-query" class="sr-only">{{ enhanced ? '장소명 또는 주소' : '관광지 이름' }}</label>
+        <input id="place-query" ref="searchInput" v-model="query" type="search" maxlength="100"
+          :placeholder="enhanced ? '장소명이나 주소를 입력하세요' : '관광지 이름으로 검색'"
+          :role="enhanced ? 'combobox' : undefined" :aria-expanded="enhanced ? visibleSuggestions : undefined"
+          :aria-controls="visibleSuggestions ? 'place-suggestions' : undefined"
+          :aria-activedescendant="activeSuggestionId" :aria-autocomplete="enhanced ? 'list' : undefined"
+          autocomplete="off" @focus="suggestionsOpen = true" @input="suggestionsOpen = true"
+          @blur="suggestionsOpen = false" @keydown="onSearchKey"
+          @compositionstart="isComposing = true" @compositionend="isComposing = false" />
         <button v-if="query" type="button" class="clear-query" aria-label="검색어 지우기" @click="clearSearch">×</button>
       </form>
+
+      <ul v-if="visibleSuggestions" id="place-suggestions" class="suggestions" role="listbox" aria-label="검색어 추천">
+        <li v-for="(place, index) in suggestions" :id="`place-suggestion-${index}`" :key="place.id"
+          role="option" :aria-selected="activeSuggestion === index" @pointerdown.prevent @click="chooseSuggestion(place)">
+          <strong>{{ place.name }}</strong>
+          <span>{{ place.address }}</span>
+        </li>
+      </ul>
 
       <div class="categories" role="group" aria-label="장소 유형">
         <button class="category" type="button" :aria-pressed="!category" @click="category = undefined">전체</button>
@@ -58,10 +124,6 @@ function clearSearch() {
           {{ option }}
         </button>
       </div>
-      <div class="results-heading">
-        <strong>{{ query.trim() ? '검색 결과' : '관광지' }}</strong>
-        <span v-if="places.length">{{ places.length }}곳<span v-if="hasMore"> 이상</span></span>
-      </div>
     </div>
 
     <ul ref="resultsList" class="results" :aria-busy="loading" @scroll.passive="loadMoreNearEnd">
@@ -69,7 +131,9 @@ function clearSearch() {
         <button class="place-result" type="button" :data-place-id="place.id"
           :aria-expanded="selectedPlaceId === place.id" :aria-controls="detailsPanelId" @click="emit('select-place', place)">
           <span class="result-copy">
-            <span class="result-category">{{ place.category }}</span>
+            <span class="result-category">{{ place.category }}<template v-if="place.distanceKm != null">
+              <span class="distance">{{ formatDistance(place.distanceKm) }}</span>
+            </template></span>
             <strong>{{ place.name }}</strong>
             <span class="address">{{ place.address || place.area }}</span>
           </span>
@@ -117,6 +181,26 @@ function clearSearch() {
 }
 .clear-query { color: var(--text-muted); font-size: 1.35rem; }
 .search-submit:hover, .clear-query:hover { background: var(--accent-subtle); }
+.suggestions {
+  margin: 0.25rem 0 0;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  list-style: none;
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.suggestions li {
+  display: grid;
+  gap: 0.15rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+.suggestions li:hover, .suggestions li[aria-selected='true'] { background: var(--surface-hover); }
+.suggestions li span { color: var(--text-muted); font-size: var(--text-small); }
+.distance { margin-left: 0.55rem; color: var(--text-muted); font-weight: 400; }
 .categories {
   display: flex;
   gap: 0.4rem;
@@ -137,8 +221,6 @@ function clearSearch() {
   white-space: nowrap;
 }
 .category[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-subtle); color: var(--accent-text); font-weight: 700; }
-.results-heading { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; margin-top: 0.75rem; }
-.results-heading > span { color: var(--text-muted); font-size: var(--text-small); }
 .results { flex: 1; min-height: 0; margin: 0; padding: 0.35rem 0.5rem; overflow-y: auto; overscroll-behavior-y: contain; list-style: none; }
 .results li + li { margin-top: 0.25rem; }
 .place-result {
