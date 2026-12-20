@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { VueDatePicker, type ModelValue } from '@vuepic/vue-datepicker'
-import '@vuepic/vue-datepicker/dist/main.css'
-import { ko } from 'date-fns/locale'
-import { onDeactivated, onBeforeUnmount, ref, useId, useTemplateRef } from 'vue'
+import { onDeactivated, onBeforeUnmount, ref, useTemplateRef } from 'vue'
 import type { Place } from '../places/demoPlaces'
-import type { PlanCalendar, PlanEntry, TravelDates } from '../trips/tripPlan'
+import type { PlanInput, TripPlan } from '../trips/plans'
+import type { PlanCalendar, PlanEntry } from '../trips/tripPlan'
+import PlanForm from './PlanForm.vue'
 import PlanPlaceCard from './PlanPlaceCard.vue'
 
 const props = defineProps<{
+  plan: TripPlan
+  savePlan: (input: PlanInput) => Promise<void>
   calendar: PlanCalendar
   scrollContainer: HTMLElement | null
   detailsPanelId: string
@@ -15,44 +16,27 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'save-note': [entryId: string, note: string]
-  'move-entry': [entryId: string, date: string, beforeEntryId?: string]
+  'move-entry': [entryId: string, date: string | undefined, beforeEntryId?: string]
   'remove-entry': [entryId: string]
   'open-details': [place: Place]
   'highlight-day': [date?: string]
 }>()
-const title = defineModel<string>('title', { required: true })
-const dates = defineModel<TravelDates>('dates', { required: true })
-const titleId = useId()
 const panel = useTemplateRef('panel')
 const draggedEntry = ref<PlanEntry>()
 const dropTarget = ref<{ date: string; beforeEntryId?: string }>()
-const moveStatus = ref('')
 let pointer: { x: number; y: number } | undefined
 let scrollFrame = 0
 
-function updateDates(value: ModelValue) {
-  if (value === null) {
-    dates.value = null
-    return
-  }
-  if (Array.isArray(value) && typeof value[0] === 'string') {
-    dates.value = [value[0], typeof value[1] === 'string' ? value[1] : value[0]]
-  }
-}
-
-function moveEntry(entry: PlanEntry, date: string, beforeEntryId?: string) {
+function moveEntry(entry: PlanEntry, date: string | undefined, beforeEntryId?: string) {
   const day = props.calendar.days.find((item) => item.date === date)
-  if (!day) return
+  if (date && !day) return
 
   emit('move-entry', entry.id, date, beforeEntryId)
-  moveStatus.value = entry.date === date
-    ? entry.place.name + '의 방문 순서를 변경했습니다.'
-    : entry.place.name + '을(를) ' + day.label + ' 일정으로 옮겼습니다.'
 }
 
 function reorderEntry(date: string | undefined, entries: readonly PlanEntry[], index: number, direction: -1 | 1) {
   const entry = entries[index]
-  if (!date || !entry || !entries[index + direction]) return
+  if (!entry || !entries[index + direction]) return
 
   const before = entries[direction === -1 ? index - 1 : index + 2]
   moveEntry(entry, date, before?.id)
@@ -128,27 +112,11 @@ onBeforeUnmount(resetInteraction)
 <template>
   <div ref="panel" class="plan-panel">
     <div class="plan-fields">
-      <label class="field-label" :for="titleId">여행 제목</label>
-      <input :id="titleId" v-model="title" class="title-input" placeholder="여행 제목을 입력하세요" />
-      <p class="field-label date-label">여행 일자</p>
-      <VueDatePicker
-        :model-value="dates"
-        model-type="yyyy-MM-dd"
-        range
-        :locale="ko"
-        :time-config="{ enableTimePicker: false }"
-        :formats="{ input: 'yyyy. MM. dd.' }"
-        :action-row="{ selectBtnLabel: '적용', cancelBtnLabel: '취소' }"
-        :aria-labels="{ input: '여행 일자', menu: '여행 일자 선택', nextMonth: '다음 달', prevMonth: '이전 달', clearInput: '여행 일자 지우기' }"
-        :teleport="true"
-        placeholder="여행 날짜 선택"
-        @update:model-value="updateDates"
-      />
+      <PlanForm :initial="plan" submit-label="변경 저장" :save="savePlan" />
     </div>
 
     <p v-if="!calendar.sections.length" class="empty-day">여행 날짜를 선택하고 장소를 일정에 추가해 보세요.</p>
 
-    <p class="sr-only" role="status">{{ moveStatus }}</p>
     <section
       v-for="section in calendar.sections"
       :key="section.day?.date ?? 'unscheduled'"
@@ -188,8 +156,8 @@ onBeforeUnmount(resetInteraction)
             :class="{ 'is-dragging': draggedEntry?.id === entry.id }"
             :date-options="calendar.days"
             :current-date="section.day?.date"
-            :can-move-up="Boolean(section.day && index > 0)"
-            :can-move-down="Boolean(section.day && index < section.entries.length - 1)"
+            :can-move-up="index > 0"
+            :can-move-down="index < section.entries.length - 1"
             :details-panel-id="detailsPanelId"
             :details-open="selectedPlaceId === entry.place.id"
             @save-note="emit('save-note', entry.id, $event)"
@@ -211,41 +179,6 @@ onBeforeUnmount(resetInteraction)
 <style scoped>
 .plan-panel { padding: var(--space-panel); }
 .plan-fields { padding-bottom: 1.125rem; border-bottom: 1px solid var(--border); }
-.field-label { display: block; margin: 0 0 0.375rem; color: var(--text-muted); font-size: var(--text-small); font-weight: 700; }
-.date-label { margin-top: 0.875rem; }
-
-.title-input {
-  width: 100%;
-  min-height: 2.75rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-control);
-  background: var(--surface-field);
-  color: inherit;
-  font-weight: 650;
-}
-
-:global(:root .dp--theme-light) {
-  --dp-border-radius: var(--radius-control);
-  --dp-input-padding: 0.675rem 0.75rem 0.675rem 2.125rem;
-  --dp-background-color: var(--surface-field);
-  --dp-border-color: var(--border-strong);
-  --dp-border-color-hover: var(--accent);
-  --dp-border-color-focus: var(--accent);
-  --dp-menu-border-color: var(--border);
-  --dp-text-color: var(--text);
-  --dp-hover-color: var(--surface-hover);
-  --dp-hover-text-color: var(--text);
-  --dp-hover-icon-color: var(--text);
-  --dp-icon-color: var(--text-muted);
-  --dp-secondary-color: var(--text-muted);
-  --dp-primary-color: var(--accent);
-  --dp-primary-text-color: var(--on-accent);
-  --dp-disabled-color: var(--surface-disabled);
-  --dp-range-between-dates-background-color: var(--accent-subtle);
-  --dp-range-between-dates-text-color: var(--text);
-}
-
 .plan-day { margin-top: 1.25rem; }
 .plan-day.can-drop { outline: 1px dashed var(--border-strong); outline-offset: 4px; border-radius: var(--radius-control); }
 .plan-day.is-drop-target { outline: 2px solid var(--accent); background: var(--accent-subtle); }

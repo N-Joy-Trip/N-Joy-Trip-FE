@@ -1,26 +1,156 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onActivated, onDeactivated, ref, useTemplateRef, watch } from 'vue'
+import { RouterLink } from 'vue-router'
+import { useSession } from '../auth/session'
 import ChatPanel from '../components/ChatPanel.vue'
 import PlaceDetail from '../components/PlaceDetail.vue'
 import PlaceSearch from '../components/PlaceSearch.vue'
+import PlanPanel from '../components/PlanPanel.vue'
+import PlanPicker from '../components/PlanPicker.vue'
+import PanelResizeHandle from '../components/PanelResizeHandle.vue'
 import SampleMap from '../components/SampleMap.vue'
 import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
 import { type Place, type PlaceCategory } from '../places/demoPlaces'
 import { loadAttraction, loadAttractionPage } from '../places/attractions'
-import type { Trip } from '../trips/demoTrips'
-import { getPlanCalendar, makeInitialPlan } from '../trips/tripPlan'
+import { addPlanPlace, deletePlanPlace, getPlan, movePlanPlace, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
+import { getPlanCalendar, readPlanEntries, rememberPlanEntries, type PlanEntry, type TravelDates } from '../trips/tripPlan'
 
-const PlanPanel = defineAsyncComponent(() => import('../components/PlanPanel.vue'))
-const props = defineProps<{ activeMenu?: PlannerMenu; trip?: Trip }>()
+const props = defineProps<{ activeMenu?: PlannerMenu; planId?: number }>()
 const emit = defineEmits<{ 'close-menu': [] }>()
 
-const initialPlan = makeInitialPlan(props.trip)
-const planTitle = ref(props.trip?.title ?? '')
-const travelDates = ref(initialPlan.dates)
-const planEntries = ref(initialPlan.entries)
-const planCalendar = computed(() => getPlanCalendar(travelDates.value, planEntries.value))
+const { member } = useSession()
+const plan = ref<TripPlan>()
+const planEntries = ref<PlanEntry[]>([])
+const planLoading = ref(false)
+const planError = ref('')
+const placePending = ref(false)
+const placeError = ref('')
+const planContent = useTemplateRef('planContent')
 const highlightedDate = ref<string>()
+const travelDates = computed<TravelDates>(() => {
+  if (!plan.value?.startDate || !plan.value.endDate) return null
+  return [plan.value.startDate, plan.value.endDate]
+})
+const calendar = computed(() => getPlanCalendar(travelDates.value, planEntries.value))
+const pickerOpen = ref(false)
+const pickerCreating = ref(false)
+const pickerHeight = ref<number>()
+const pickerTrigger = useTemplateRef('pickerTrigger')
+
+async function openPicker() {
+  if (pickerOpen.value) {
+    await closePicker()
+    return
+  }
+  pickerCreating.value = false
+  pickerOpen.value = true
+  await nextTick()
+  document.querySelector<HTMLButtonElement>('#trip-picker-panel .close-button')?.focus()
+}
+
+async function closePicker() {
+  pickerOpen.value = false
+  await nextTick()
+  pickerTrigger.value?.focus()
+}
+
+watch(() => props.activeMenu, (menu) => {
+  if (menu !== 'Plan') pickerOpen.value = false
+})
+onDeactivated(() => { pickerOpen.value = false })
+
+async function loadPlan() {
+  const memberId = member.value?.id
+  const planId = props.planId
+  if (memberId === undefined || planId === undefined || planLoading.value || placePending.value) return
+  planLoading.value = true
+  planError.value = ''
+  try {
+    plan.value = await getPlan(planId)
+    planEntries.value = readPlanEntries(memberId, planId)
+  } catch (failure) {
+    plan.value = undefined
+    planError.value = failure instanceof Error ? failure.message : '플랜을 불러오지 못했어요.'
+  } finally {
+    planLoading.value = false
+  }
+}
+
+onActivated(() => { void loadPlan() })
+
+async function savePlan(input: PlanInput) {
+  if (!plan.value) return
+  if (placePending.value) throw new Error('장소 일정 변경이 끝난 뒤 다시 저장해 주세요.')
+  const id = plan.value.id
+  placePending.value = true
+  try {
+    await updatePlan(id, input)
+    plan.value = { id, ...input }
+    setPlanEntries(planEntries.value.map((entry) => {
+      if (entry.date && (!input.startDate || !input.endDate || entry.date < input.startDate || entry.date > input.endDate)) {
+        return { ...entry, date: undefined }
+      }
+      return entry
+    }))
+  } finally {
+    placePending.value = false
+  }
+}
+
+function setPlanEntries(entries: PlanEntry[]) {
+  planEntries.value = entries
+  if (member.value && plan.value) rememberPlanEntries(member.value.id, plan.value.id, entries)
+}
+
+async function changeEntries(change: (planId: number) => Promise<PlanEntry[]>) {
+  if (!plan.value || planLoading.value || placePending.value) return
+  placePending.value = true
+  placeError.value = ''
+  try {
+    setPlanEntries(await change(plan.value.id))
+  } catch (failure) {
+    placeError.value = failure instanceof Error ? failure.message : '장소 일정을 저장하지 못했어요.'
+  } finally {
+    placePending.value = false
+  }
+}
+
+function isInPlan(place: Place) {
+  return planEntries.value.some((entry) => entry.place.id === place.id)
+}
+
+function addToPlan(place: Place) {
+  if (isInPlan(place)) return
+  void changeEntries(async (planId) => {
+    const { id } = await addPlanPlace(planId, Number(place.id))
+    return [...planEntries.value, { id: String(id), place, note: '' }]
+  })
+}
+
+function removePlanEntry(entryId: string) {
+  void changeEntries(async (planId) => {
+    await deletePlanPlace(planId, entryId)
+    return planEntries.value.filter(({ id }) => id !== entryId)
+  })
+}
+
+function movePlanEntry(entryId: string, date?: string, beforeId?: string) {
+  const entry = planEntries.value.find(({ id }) => id === entryId)
+  if (!entry || entryId === beforeId) return
+  void changeEntries(async (planId) => {
+    await movePlanPlace(planId, entryId, date, beforeId)
+    const entries = planEntries.value.filter(({ id }) => id !== entryId)
+    const before = entries.findIndex(({ id }) => id === beforeId)
+    entries.splice(before < 0 ? entries.length : before, 0, { ...entry, date })
+    return entries
+  })
+}
+
+function savePlanNote(entryId: string, note: string) {
+  setPlanEntries(planEntries.value.map((entry) => entry.id === entryId ? { ...entry, note } : entry))
+}
+
 const selectedPlace = ref<Place>()
 const places = ref<Place[]>([])
 const placesLoading = ref(false)
@@ -32,15 +162,16 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 const query = ref('')
 const category = ref<PlaceCategory>()
 const searchResults = computed(() => places.value)
-const mapRoutes = computed(() => props.activeMenu === 'Place' ? [] : planCalendar.value.sections.flatMap(({ day, entries }) =>
-  day && entries.length ? [{ date: day.date, places: entries.map((entry) => entry.place) }] : [],
+const mapRoutes = computed(() => props.activeMenu === 'Place' ? [] : calendar.value.sections.flatMap(({ day, entries }) =>
+  day && entries.length ? [{ date: day.date, places: entries.map(({ place }) => place) }] : [],
 ))
 const mapPlaces = computed(() => {
-  if (props.activeMenu === 'Place') return searchResults.value
-
-  const places = new Map(planEntries.value.map(({ place }) => [place.id, place]))
-  if (selectedPlace.value) places.set(selectedPlace.value.id, selectedPlace.value)
-  return [...places.values()]
+  const markers = new Map(searchResults.value.map((place) => [place.id, place]))
+  for (const { place } of planEntries.value) {
+    if (!markers.has(place.id)) markers.set(place.id, place)
+  }
+  if (selectedPlace.value) markers.set(selectedPlace.value.id, selectedPlace.value)
+  return [...markers.values()]
 })
 
 async function loadMorePlaces() {
@@ -73,8 +204,10 @@ watch([query, category], () => {
 
 async function selectPlace(place: Place) {
   selectedPlace.value = place
+  placeError.value = ''
   try {
-    selectedPlace.value = await loadAttraction(place.id)
+    const detail = await loadAttraction(place.id)
+    if (selectedPlace.value?.id === place.id) selectedPlace.value = detail
   } catch {
     // Keep the list information visible if the detail request fails.
   }
@@ -83,39 +216,6 @@ const chatOpen = ref(false)
 const chatMounted = ref(false)
 const chat = useTemplateRef('chat')
 const chatLauncher = useTemplateRef('chatLauncher')
-
-function isInPlan(place: Place) {
-  return planEntries.value.some((entry) => entry.place.id === place.id)
-}
-
-function addToPlan(place: Place) {
-  if (!isInPlan(place)) planEntries.value.push({ id: place.id, place, note: '' })
-}
-
-function savePlanNote(entryId: string, note: string) {
-  const entry = planEntries.value.find((item) => item.id === entryId)
-  if (entry) entry.note = note
-}
-
-function removePlanEntry(entryId: string) {
-  planEntries.value = planEntries.value.filter((entry) => entry.id !== entryId)
-}
-
-function movePlanEntry(entryId: string, date: string, beforeEntryId?: string) {
-  const dates = travelDates.value
-  if (!dates || date < dates[0] || date > dates[1]) return
-
-  const entries = planEntries.value
-  const index = entries.findIndex((entry) => entry.id === entryId)
-  const entry = entries[index]
-  if (!entry) return
-
-  const beforeIndex = beforeEntryId ? entries.findIndex((item) => item.id === beforeEntryId && item.date === date) : entries.length
-  if (beforeIndex < 0 || beforeIndex === index) return
-
-  entries.splice(index, 1)
-  entries.splice(beforeIndex > index ? beforeIndex - 1 : beforeIndex, 0, { ...entry, date })
-}
 
 async function openChat() {
   chatMounted.value = true
@@ -134,26 +234,26 @@ async function closeChat() {
 <template>
   <main
     class="planner"
-    :style="{ '--open-panel-count': Number(Boolean(activeMenu)) + Number(Boolean(selectedPlace)) }"
+    :style="{ '--open-panel-count': Number(Boolean(activeMenu)) + Number(Boolean(selectedPlace || pickerOpen)) }"
   >
     <SampleMap
       :places="mapPlaces"
       :routes="mapRoutes"
+      :highlighted-date="activeMenu === 'Plan' ? highlightedDate : undefined"
       :selected-place="selectedPlace"
       :compact-markers="activeMenu === 'Place' || mapPlaces.length > 1"
       :focus-selected="activeMenu === 'Place'"
-      :highlighted-date="activeMenu === 'Plan' ? highlightedDate : undefined"
       details-panel-id="place-detail"
       @select-place="selectPlace"
     />
 
     <div v-show="activeMenu || selectedPlace" class="side-panels">
       <SidePanel
-        v-slot="{ scrollContainer }"
         v-show="activeMenu"
         id="menu-panel"
         :title="activeMenu ?? ''"
-        :fixed-header="activeMenu === 'Place'"
+        fixed-header
+        :hide-close="activeMenu === 'Plan'"
         close-label="메뉴 패널 닫기"
         @close="emit('close-menu')"
       >
@@ -170,24 +270,71 @@ async function closeChat() {
           @select-place="selectPlace"
           @load-more="loadMorePlaces"
         />
-        <PlanPanel
-          v-else-if="activeMenu === 'Plan'"
-          v-model:title="planTitle"
-          v-model:dates="travelDates"
-          :calendar="planCalendar"
-          :scroll-container="scrollContainer"
-          :selected-place-id="selectedPlace?.id"
-          details-panel-id="place-detail"
-          @save-note="savePlanNote"
-          @move-entry="movePlanEntry"
-          @remove-entry="removePlanEntry"
-          @open-details="selectedPlace = $event"
-          @highlight-day="highlightedDate = $event"
-        />
+        <div v-else-if="activeMenu === 'Plan'" ref="planContent" class="plan-content">
+          <PlanPanel
+            v-if="plan"
+            :plan="plan"
+            :save-plan="savePlan"
+            :calendar="calendar"
+            :scroll-container="planContent"
+            :selected-place-id="selectedPlace?.id"
+            details-panel-id="place-detail"
+            @open-details="selectPlace"
+            @move-entry="movePlanEntry"
+            @remove-entry="removePlanEntry"
+            @save-note="savePlanNote"
+            @highlight-day="highlightedDate = $event"
+          />
+          <div v-else-if="!member" class="plan-notice">
+            <p>로그인하면 저장한 여행을 선택할 수 있어요.</p>
+            <RouterLink :to="{ name: 'login' }">로그인</RouterLink>
+          </div>
+          <div v-else-if="planError" class="plan-notice">
+            <p role="alert">{{ planError }}</p>
+            <button type="button" @click="loadPlan">다시 불러오기</button>
+          </div>
+          <p v-else-if="planLoading" class="plan-notice" role="status">여행을 불러오는 중이에요.</p>
+          <p v-if="placeError && !selectedPlace" class="place-error" role="alert">{{ placeError }}</p>
+        </div>
+        <div v-if="activeMenu === 'Plan' && member" class="plan-picker-footer">
+          <button
+            ref="pickerTrigger"
+            class="primary-action trip-picker-launcher"
+            type="button"
+            aria-label="여행 선택"
+            title="여행 선택"
+            aria-controls="trip-picker-panel"
+            :aria-expanded="pickerOpen"
+            @click="openPicker"
+          ><span class="trip-picker-icon" aria-hidden="true"></span></button>
+        </div>
       </SidePanel>
 
       <SidePanel
-        v-show="selectedPlace"
+        v-if="pickerOpen"
+        id="trip-picker-panel"
+        class="trip-picker-panel"
+        :style="pickerHeight === undefined ? undefined : { '--trip-picker-height': `${pickerHeight}px` }"
+        title="여행 선택"
+        close-label="여행 선택 닫기"
+        fixed-header
+        inset
+        @close="closePicker"
+        @keydown.esc.stop="closePicker"
+      >
+        <template #top>
+          <PanelResizeHandle label="여행 선택 창 높이 조절" controls="trip-picker-panel" @resize="pickerHeight = $event" />
+        </template>
+        <template #actions>
+          <button v-if="!pickerCreating" class="primary-action create-trip-button" type="button" @click="pickerCreating = true">
+            <span aria-hidden="true">+</span> 새 여행
+          </button>
+        </template>
+        <PlanPicker v-model:creating="pickerCreating" @select="closePicker" />
+      </SidePanel>
+
+      <SidePanel
+        v-show="selectedPlace && !pickerOpen"
         :key="selectedPlace?.id"
         id="place-detail"
         :title="selectedPlace?.name ?? ''"
@@ -199,8 +346,11 @@ async function closeChat() {
           v-if="selectedPlace"
           :place="selectedPlace"
           :in-plan="isInPlan(selectedPlace)"
+          :can-add-to-plan="Boolean(plan) && !planLoading"
+          :add-pending="placePending"
           @add-to-plan="addToPlan"
         />
+        <p v-if="placeError" class="place-error" role="alert">{{ placeError }}</p>
       </SidePanel>
     </div>
 
@@ -208,7 +358,9 @@ async function closeChat() {
       v-if="chatMounted"
       v-show="chatOpen"
       ref="chat"
-      :initial-messages="trip?.messages"
+      :plan-id="plan?.id"
+      :plan-error="plan ? undefined : planError"
+      :plan-loading="planLoading"
       @close="closeChat"
     />
     <button
@@ -236,12 +388,51 @@ async function closeChat() {
   inset: 0;
 }
 
+.plan-notice { padding: var(--space-panel); color: var(--text-muted); }
+.plan-content { display: flex; min-height: 0; flex: 1; flex-direction: column; overflow: auto; }
+.place-error { margin: 0; padding: var(--space-panel); color: var(--danger-text); }
+.plan-picker-footer { display: flex; flex: none; justify-content: flex-end; padding: var(--space-panel); }
+.trip-picker-launcher {
+  display: grid;
+  width: 3rem;
+  height: 3rem;
+  place-items: center;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  box-shadow: var(--panel-shadow);
+}
+.trip-picker-launcher:hover, .trip-picker-launcher[aria-expanded='true'] { background: var(--accent); color: var(--on-accent); }
+.trip-picker-icon { position: relative; width: 1.15rem; height: 1.25rem; border: 2px solid currentColor; border-radius: 0.25rem; }
+.trip-picker-icon::before, .trip-picker-icon::after { position: absolute; left: 0.16rem; right: 0.16rem; height: 2px; border-radius: 1px; background: currentColor; content: ''; }
+.trip-picker-icon::before { top: 0.26rem; }
+.trip-picker-icon::after { top: 0.59rem; }
+
 .side-panels {
   position: absolute;
   z-index: 3;
   inset: 0 auto 0 var(--rail-width);
   display: flex;
   gap: var(--panel-gap);
+}
+
+.side-panels > .trip-picker-panel {
+  align-self: flex-end;
+  width: 16.5rem;
+  --trip-picker-max-height: min(26rem, 65dvh);
+  height: clamp(min(10rem, var(--trip-picker-max-height)), var(--trip-picker-height, min(14rem, 50dvh)), var(--trip-picker-max-height));
+}
+
+.create-trip-button { min-height: 2rem; padding-inline: 0.55rem; border: 1px solid var(--accent); border-radius: var(--radius-control); font-size: var(--text-small); }
+
+@media (max-width: 40rem) {
+  .side-panels > .trip-picker-panel {
+    position: absolute;
+    inset-block-end: 0;
+    inset-inline-start: 0;
+    width: min(16.5rem, calc(100vw - var(--rail-width) - var(--panel-gap)));
+  }
 }
 
 .chat-launcher {

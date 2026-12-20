@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watchEffect } from 'vue'
+import { computed, reactive, ref, watch, watchEffect } from 'vue'
 import { RouterLink, RouterView, useRoute } from 'vue-router'
 import { useSession } from './auth/session'
 import BrandLogo from './components/BrandLogo.vue'
 import { plannerMenus as menus, type PlannerMenu } from './plannerMenus'
-import { findDemoTrip } from './trips/demoTrips'
+import { parsePlanId } from './trips/plans'
 
 const themeKey = 'njoy.theme.v1'
 
@@ -34,26 +34,29 @@ function toggleTheme() {
 
 const route = useRoute()
 const { member } = useSession()
-const menusByPlanner = reactive(new Map<string, PlannerMenu | null>())
+const menusByPlanner = reactive(new Map<string, PlannerMenu>())
 const showSidebar = computed(() => route.meta.hideSidebar !== true)
-const trip = computed(() => findDemoTrip(route.params.tripId))
+const planId = computed(() => parsePlanId(route.params.tripId))
 const isPlanner = computed(() => route.name === 'planner' || route.name === 'trip')
-const plannerKey = computed(() => trip.value?.id ?? 'planner')
-const activeMenu = computed(() => {
-  const selected = menusByPlanner.get(plannerKey.value)
-  return selected === undefined && trip.value ? 'Plan' : selected ?? undefined
+const plannerKey = computed(() => `${member.value?.id ?? 'guest'}:${planId.value ?? 'main'}`)
+const activeMenu = computed(() => menusByPlanner.get(plannerKey.value) ?? 'Plan')
+
+watch([() => route.name, planId], ([name]) => {
+  if (name === 'trip' || name === 'planner') {
+    menusByPlanner.set(plannerKey.value, 'Plan')
+  }
 })
 
 function closeMenu() {
-  menusByPlanner.set(plannerKey.value, null)
+  menusByPlanner.delete(plannerKey.value)
 }
 
 const plannerBindings = computed(() =>
-  isPlanner.value ? { activeMenu: activeMenu.value, trip: trip.value, onCloseMenu: closeMenu } : {},
+  isPlanner.value ? { activeMenu: activeMenu.value, planId: planId.value, onCloseMenu: closeMenu } : {},
 )
 
 function toggleMenu(menu: PlannerMenu) {
-  menusByPlanner.set(plannerKey.value, activeMenu.value === menu ? null : menu)
+  menusByPlanner.set(plannerKey.value, activeMenu.value === menu ? 'Plan' : menu)
 }
 </script>
 
