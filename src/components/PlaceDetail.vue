@@ -3,9 +3,12 @@ import { computed } from 'vue'
 import type { Place } from '../places/demoPlaces'
 import PlacePhoto from './PlacePhoto.vue'
 
-const props = defineProps<{ place: Place; inPlan: boolean }>()
+const props = defineProps<{ place: Place; inPlan: boolean; canAddToPlan?: boolean; addPending?: boolean }>()
 const emit = defineEmits<{ 'add-to-plan': [place: Place] }>()
-const actionLabel = computed(() => props.inPlan ? '일정에 추가됨' : '일정에 추가')
+const actionLabel = computed(() => {
+  if (props.inPlan) return '일정에 추가됨'
+  return props.addPending ? '일정에 추가하는 중' : '일정에 추가'
+})
 
 const facts = computed(() => {
   const { place } = props
@@ -24,9 +27,10 @@ const facts = computed(() => {
   <div class="place-detail">
     <PlacePhoto class="hero-photo" :index="place.photoIndex" :url="place.imageUrl" :label="`${place.name} 이미지`" />
     <button
+      v-if="canAddToPlan || inPlan"
       class="add-badge"
       type="button"
-      :disabled="inPlan"
+      :disabled="inPlan || addPending"
       :aria-label="actionLabel"
       :title="actionLabel"
       @click="emit('add-to-plan', place)"

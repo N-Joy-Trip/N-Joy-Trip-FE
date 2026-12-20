@@ -1,67 +1,49 @@
 <script setup lang="ts">
-import { nextTick, ref, useTemplateRef } from 'vue'
-import { defaultChatHistory, type ChatMessage } from '../trips/demoTrips'
+import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
+import { RouterLink } from 'vue-router'
+import PanelResizeHandle from './PanelResizeHandle.vue'
+import { useSession } from '../auth/session'
+import { getConversation, mockChatReply, type ChatTurn } from '../chat/chatMock'
 
-const props = defineProps<{ initialMessages?: readonly ChatMessage[] }>()
+const props = defineProps<{ planId?: number; planError?: string; planLoading?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
-const messages = ref([...(props.initialMessages ?? defaultChatHistory)])
+const { member } = useSession()
 const draft = ref('')
+const conversation = computed(() => {
+  if (!member.value || props.planId === undefined) return null
+  return reactive(getConversation(member.value.id, props.planId))
+})
+const turns = computed(() => conversation.value?.turns ?? [])
+const pending = computed(() => conversation.value?.pending ?? false)
 const panel = useTemplateRef('panel')
-const handle = useTemplateRef('handle')
 const history = useTemplateRef('history')
 const input = useTemplateRef('input')
 const height = ref<number>()
-let drag: { pointerId: number; startY: number; startHeight: number } | undefined
 
-defineExpose({ focusInput: () => input.value?.focus({ preventScroll: true }) })
+defineExpose({ focusInput: () => (input.value ?? panel.value)?.focus({ preventScroll: true }) })
 
-function setHeight(requested: number) {
-  height.value = Math.min(window.innerHeight, Math.max(0, requested))
-}
-
-function startDrag(event: PointerEvent) {
-  if (event.button !== 0 || !panel.value || !handle.value) return
-
-  drag = {
-    pointerId: event.pointerId,
-    startY: event.clientY,
-    startHeight: panel.value.getBoundingClientRect().height,
-  }
-  handle.value.setPointerCapture(event.pointerId)
-}
-
-function resize(event: PointerEvent) {
-  if (drag?.pointerId !== event.pointerId) return
-  setHeight(drag.startHeight + drag.startY - event.clientY)
-}
-
-function stopDrag(event: PointerEvent) {
-  if (drag?.pointerId === event.pointerId) drag = undefined
-}
-
-function resizeWithKeyboard(event: KeyboardEvent) {
-  if (!panel.value) return
-
-  const current = panel.value.getBoundingClientRect().height
-  switch (event.key) {
-    case 'ArrowUp': setHeight(current + 32); break
-    case 'ArrowDown': setHeight(current - 32); break
-    case 'Home': setHeight(0); break
-    case 'End': setHeight(Infinity); break
-    default: return
-  }
-  event.preventDefault()
+async function scrollToLatest() {
+  await nextTick()
+  if (history.value) history.value.scrollTop = history.value.scrollHeight
 }
 
 async function sendMessage() {
   const text = draft.value.trim()
-  if (!text) return
+  const room = conversation.value
+  if (!room || room.pending || !text) return
 
-  messages.value.push({ id: messages.value.length + 1, role: 'user', text })
+  room.pending = true
+  const turn = reactive<ChatTurn>({ id: room.turns.length + 1, question: text })
+  room.turns.push(turn)
   draft.value = ''
-  await nextTick()
-  if (history.value) history.value.scrollTop = history.value.scrollHeight
+  await scrollToLatest()
+  try {
+    turn.answer = await mockChatReply()
+    await scrollToLatest()
+  } finally {
+    room.pending = false
+  }
 }
 </script>
 
@@ -70,40 +52,44 @@ async function sendMessage() {
     id="chat-panel"
     ref="panel"
     class="chat-panel"
+    tabindex="-1"
     :style="height === undefined ? undefined : { '--chat-height': `${height}px` }"
     aria-labelledby="chat-title"
   >
-    <div
-      ref="handle"
-      class="chat-handle"
-      role="separator"
-      tabindex="0"
-      aria-label="채팅 패널 높이 조절"
-      aria-controls="chat-history"
-      @pointerdown="startDrag"
-      @pointermove="resize"
-      @lostpointercapture="stopDrag"
-      @keydown="resizeWithKeyboard"
-    ></div>
+    <PanelResizeHandle label="채팅 패널 높이 조절" controls="chat-history" @resize="height = $event" />
     <header class="chat-header">
-      <h2 id="chat-title">여행 채팅</h2>
+      <h2 id="chat-title">여행 챗봇</h2>
       <button class="close-button" type="button" aria-label="채팅 닫기" @click="emit('close')">
         <span aria-hidden="true">×</span>
       </button>
     </header>
     <div id="chat-history" ref="history" class="chat-history" role="log" aria-label="채팅 기록">
-      <p v-for="message in messages" :key="message.id" class="bubble" :class="message.role">
-        <span class="sr-only">{{ message.role === 'user' ? '나' : '여행 챗봇' }}: </span>
-        {{ message.text }}
+      <template v-for="turn in turns" :key="turn.id">
+        <p class="bubble user"><span class="sr-only">나: </span>{{ turn.question }}</p>
+        <p v-if="turn.answer" class="bubble"><span class="sr-only">여행 챗봇: </span>{{ turn.answer }}</p>
+      </template>
+      <p v-if="pending" class="chat-status" role="status">답변을 준비하고 있어요.</p>
+      <div v-if="!member" class="chat-login">
+        <p>여행 채팅을 이용하려면 로그인해 주세요.</p>
+        <RouterLink :to="{ name: 'login' }">로그인</RouterLink>
+      </div>
+      <p v-else-if="!conversation" class="chat-status" role="status">
+        {{ planError || (planLoading ? '여행을 불러오는 중이에요.' : '채팅하려면 먼저 여행을 선택해 주세요.') }}
       </p>
     </div>
-    <form class="composer" @submit.prevent="sendMessage">
+    <form v-if="conversation" class="composer" @submit.prevent="sendMessage">
       <label for="chat-input" class="sr-only">메시지</label>
-      <input id="chat-input" ref="input" v-model="draft" placeholder="어떤 여행을 생각하고 있나요?" />
-      <button class="primary-action" type="submit" :disabled="!draft.trim()">보내기</button>
+      <input id="chat-input" ref="input" v-model="draft" :disabled="pending" maxlength="2000" placeholder="어떤 여행을 생각하고 있나요?" />
+      <button class="primary-action" type="submit" :disabled="pending || !draft.trim()">보내기</button>
     </form>
   </section>
 </template>
+
+<style scoped>
+.chat-login { display: grid; justify-items: start; gap: 0.75rem; }
+.chat-login p { margin: 0; }
+.chat-login a { font-weight: 650; }
+</style>
 
 <style scoped>
 .chat-panel {
@@ -122,22 +108,8 @@ async function sendMessage() {
   box-shadow: var(--panel-shadow);
 }
 
-.chat-handle {
-  display: grid;
-  height: 1.125rem;
-  place-items: center;
-  cursor: ns-resize;
-  touch-action: none;
-  user-select: none;
-}
 
-.chat-handle::after {
-  width: 2.25rem;
-  height: 0.25rem;
-  border-radius: 1rem;
-  background: var(--border-strong);
-  content: '';
-}
+.chat-status { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
 
 .chat-header {
   display: flex;

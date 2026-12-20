@@ -3,6 +3,7 @@ import { nextTick, onUnmounted, ref, useTemplateRef } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { uploadProfileImage } from '../api/upload'
 import { useSession } from '../auth/session'
+import MyPlans from '../components/MyPlans.vue'
 
 const router = useRouter()
 const { member, updateProfile, logout } = useSession()
@@ -107,32 +108,35 @@ async function signOut() {
         <div v-if="!isEditing" class="profile-summary">
           <img v-if="member.imageUrl" :src="member.imageUrl" alt="" class="profile-avatar" />
           <span v-else class="profile-avatar profile-avatar-fallback" aria-hidden="true">{{ member.nickname.charAt(0) }}</span>
-          <div>
-            <p class="profile-name">{{ member.nickname }}</p>
-            <label class="image-picker">사진 변경
-              <input type="file" accept="image/jpeg,image/png,image/webp" @change="selectImage" />
-            </label>
-          </div>
+          <dl class="profile-fields">
+            <div><dt>닉네임</dt><dd>{{ member.nickname }}</dd></div>
+          </dl>
         </div>
         <form v-else class="profile-form" @submit.prevent="save">
           <div class="profile-summary">
             <img v-if="previewUrl || member.imageUrl" :src="previewUrl || member.imageUrl || ''" alt="프로필 이미지 미리보기" class="profile-avatar" />
             <span v-else class="profile-avatar profile-avatar-fallback" aria-hidden="true">{{ member.nickname.charAt(0) }}</span>
-            <label class="image-picker">이미지 변경
-              <input type="file" accept="image/jpeg,image/png,image/webp" @change="selectImage" />
-            </label>
+            <div class="profile-field">
+              <label for="profile-photo">프로필 사진</label>
+              <input id="profile-photo" type="file" accept="image/jpeg,image/png,image/webp" @change="selectImage" />
+              <p class="field-hint">JPG, PNG, WebP · 2MB 이하</p>
+            </div>
           </div>
-          <label for="profile-name">닉네임</label>
-          <input id="profile-name" ref="nameInput" v-model="nickname" minlength="2" maxlength="20" required />
+          <div class="profile-field">
+            <label for="profile-name">닉네임</label>
+            <input id="profile-name" ref="nameInput" v-model="nickname" minlength="2" maxlength="20" required />
+          </div>
+          <p v-if="error" class="error" role="alert">{{ error }}</p>
           <div class="form-actions">
             <button class="secondary-button" type="button" :disabled="pending" @click="cancelEditing">취소</button>
             <button class="primary-action" type="submit" :disabled="pending">저장</button>
           </div>
         </form>
       </section>
-      <p v-if="error" class="error" role="alert">{{ error }}</p>
-      <RouterLink v-if="member?.role === 'ADMIN'" :to="{ name: 'attraction-admin' }">관광지 관리</RouterLink>
+      <MyPlans v-if="member" />
+      <p v-if="error && !isEditing" class="error" role="alert">{{ error }}</p>
       <footer class="page-footer">
+        <RouterLink v-if="member?.role === 'ADMIN'" :to="{ name: 'attraction-admin' }">관광지 관리</RouterLink>
         <button class="logout-button" type="button" :disabled="pending" @click="signOut">로그아웃</button>
       </footer>
     </div>
@@ -150,22 +154,27 @@ h1 { margin: 0; font-size: clamp(1.85rem, 4vw, 2.5rem); }
 h2 { margin: 0; font-size: 1.25rem; }
 .profile-section { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid var(--border); border-radius: var(--radius-panel); background: var(--surface); }
 .section-heading, .form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; justify-content: space-between; }
-.profile-summary { display: flex; align-items: center; gap: 0.75rem; margin-top: 1rem; }
-.profile-avatar { display: grid; width: 3.5rem; height: 3.5rem; flex: none; place-items: center; border-radius: 50%; object-fit: cover; }
+.profile-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; margin-top: 1rem; }
+.profile-avatar { display: grid; width: 4.75rem; height: 4.75rem; flex: none; place-items: center; border-radius: 50%; object-fit: cover; }
 .profile-avatar-fallback { background: var(--surface-hover); color: var(--text-muted); font-size: 1.25rem; font-weight: 700; }
-.profile-name { margin: 0; font-size: 1.125rem; }
-.image-picker { position: relative; display: inline-block; overflow: hidden; margin-top: 0.5rem; padding: 0.5rem 0.75rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); cursor: pointer; }
-.image-picker input { position: absolute; width: 1px; height: 1px; opacity: 0; }
-.profile-form { display: grid; gap: 0.75rem; margin-top: 1rem; }
+.profile-fields { display: grid; gap: 0.625rem; margin: 0; }
+.profile-fields > div { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 0.5rem; }
+dt, .field-hint { color: var(--text-muted); }
+dd, .field-hint, .error { margin: 0; overflow-wrap: anywhere; }
+.field-hint { font-size: var(--text-small); }
+.profile-form { display: grid; gap: 1rem; }
+.profile-field { display: grid; min-width: 0; gap: 0.375rem; }
 .profile-form label { font-weight: 650; }
-.profile-form input { width: min(100%, 21rem); min-height: 2.75rem; padding-inline: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface); color: var(--text); }
+.profile-form input { max-width: 100%; color: inherit; }
+.profile-form input[type='file']::file-selector-button { margin-inline-end: 0.5rem; padding: 0.375rem 0.625rem; border: 1px solid var(--border); border-radius: 0.375rem; background: var(--canvas); color: var(--text-muted); font: inherit; cursor: pointer; }
+.profile-form input:not([type='file']) { width: min(100%, 21rem); min-height: 2.75rem; padding-inline: 0.75rem; border: 1px solid var(--border); border-radius: 0.5rem; background: var(--surface-field); }
 .form-actions { justify-content: flex-end; }
 .secondary-button, .primary-action { min-height: 2.75rem; padding-inline: 0.875rem; border: 1px solid var(--border-strong); border-radius: var(--radius-control); }
 .secondary-button { background: var(--surface); color: var(--text-muted); font-weight: 650; }
 .secondary-button:hover { background: var(--surface-hover); }
 .primary-action { border-color: var(--accent); }
 .error { color: var(--danger-text); }
-.page-footer { margin-top: auto; padding-top: 2rem; }
+.page-footer { display: flex; align-items: center; gap: 0.875rem; margin-top: auto; padding-top: 2rem; }
 .logout-button { min-height: 2.75rem; padding: 0 0.5rem; border: 0; border-radius: 0.5rem; background: transparent; color: var(--text-muted); }
 .logout-button:hover { text-decoration: underline; }
 </style>

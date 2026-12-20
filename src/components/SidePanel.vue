@@ -6,6 +6,7 @@ defineProps<{
   closeLabel: string
   inset?: boolean
   fixedHeader?: boolean
+  hideClose?: boolean
 }>()
 
 const emit = defineEmits<{ close: [] }>()
@@ -20,11 +21,15 @@ const panel = useTemplateRef('panel')
     :class="{ 'side-panel--inset': inset, 'side-panel--fixed-header': fixedHeader }"
     :aria-labelledby="titleId"
   >
+    <slot name="top" />
     <header>
       <h2 :id="titleId">{{ title }}</h2>
-      <button class="close-button" type="button" :aria-label="closeLabel" @click="emit('close')">
-        <span aria-hidden="true">×</span>
-      </button>
+      <div v-if="$slots.actions || !hideClose" class="panel-actions">
+        <slot name="actions" />
+        <button v-if="!hideClose" class="close-button" type="button" :aria-label="closeLabel" @click="emit('close')">
+          <span aria-hidden="true">×</span>
+        </button>
+      </div>
     </header>
     <slot :scroll-container="fixedHeader ? null : panel" />
   </aside>
@@ -68,4 +73,6 @@ h2 {
   font-size: 1rem;
   overflow-wrap: anywhere;
 }
+
+.panel-actions { display: flex; align-items: center; gap: 0.375rem; }
 </style>
