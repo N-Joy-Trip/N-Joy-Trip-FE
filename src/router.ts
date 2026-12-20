@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { loadMember, useSession } from './auth/session'
-import { findDemoTrip } from './trips/demoTrips'
+import { parsePlanId } from './trips/plans'
 import LoginView from './views/LoginView.vue'
 import MyPageView from './views/MyPageView.vue'
 import OnboardingView from './views/OnboardingView.vue'
@@ -29,5 +29,5 @@ router.beforeEach(async (to) => {
   if ((to.name === 'my-page' || to.name === 'trip') && !member.value) return { name: 'login' }
   if (to.name === 'attraction-admin' && member.value?.role !== 'ADMIN') return { name: 'planner' }
   if (to.name === 'login' && member.value) return { name: 'my-page' }
-  if (to.name === 'trip' && !findDemoTrip(to.params.tripId)) return { name: 'my-page' }
+  if (to.name === 'trip' && !parsePlanId(to.params.tripId)) return { name: 'my-page' }
 })

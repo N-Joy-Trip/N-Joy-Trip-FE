@@ -1,7 +1,6 @@
 import { eachDayOfInterval, format, parseISO } from 'date-fns'
 import { ko } from 'date-fns/locale'
 import type { Place } from '../places/demoPlaces'
-import type { Trip } from './demoTrips'
 
 export type TravelDates = [start: string, end: string] | null
 
@@ -12,16 +11,25 @@ export interface PlanEntry {
   note: string
 }
 
-export function makeInitialPlan(trip?: Trip) {
-  const itinerary = trip?.itinerary ?? []
-  const start = itinerary[0]?.date
-  const end = itinerary.at(-1)?.date
-  const dates: TravelDates = start && end ? [start, end] : null
-  const entries: PlanEntry[] = itinerary.flatMap(({ date, places }) =>
-    places.map((place, index) => ({ id: `${date}-${index}-${place.id}`, place, date, note: '' })),
-  )
+function entriesKey(memberId: number, planId: number) {
+  return `njoytrip:plan-entries:${memberId}:${planId}`
+}
 
-  return { dates, entries }
+export function readPlanEntries(memberId: number, planId: number): PlanEntry[] {
+  try {
+    const entries = JSON.parse(localStorage.getItem(entriesKey(memberId, planId)) ?? '[]')
+    return Array.isArray(entries) ? entries : []
+  } catch {
+    return []
+  }
+}
+
+export function rememberPlanEntries(memberId: number, planId: number, entries: PlanEntry[]) {
+  try {
+    localStorage.setItem(entriesKey(memberId, planId), JSON.stringify(entries))
+  } catch {
+    // Keep showing the saved place during this visit if browser storage is unavailable.
+  }
 }
 
 function getTravelDays(dates: TravelDates) {

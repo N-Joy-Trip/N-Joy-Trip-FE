@@ -14,7 +14,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{
   'save-note': [note: string]
-  'assign-date': [date: string]
+  'assign-date': [date?: string]
   reorder: [direction: -1 | 1]
   remove: []
   'open-details': []
@@ -35,7 +35,7 @@ const memoButton = useTemplateRef('memoButton')
 let pointerStart: { id: number; x: number; y: number } | undefined
 let didDrag = false
 const otherDates = computed(() => props.dateOptions.filter((day) => day.date !== props.currentDate))
-const canMove = computed(() => otherDates.value.length > 0 || props.canMoveUp || props.canMoveDown)
+const canMove = computed(() => Boolean(props.currentDate || otherDates.value.length || props.canMoveUp || props.canMoveDown))
 
 async function closeMemo() {
   memoOpen.value = false
@@ -166,6 +166,7 @@ function cancelDrag() {
       <button v-for="day in otherDates" :key="day.date" type="button" @click="emit('assign-date', day.date)">
         {{ day.label }}
       </button>
+      <button v-if="currentDate" type="button" @click="emit('assign-date', undefined)">날짜 미지정</button>
     </div>
 
     <form v-show="memoOpen" :id="formId" class="memo-form" @submit.prevent="saveMemo">
