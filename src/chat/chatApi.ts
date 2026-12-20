@@ -27,7 +27,7 @@ export function postChatMessage(planId: number, message: string, signal: AbortSi
 }
 
 export function waitForChatAnswer(planId: number, messageId: number, signal: AbortSignal,
-  onUpdate: (result: ChatResult) => void, onError: () => void) {
+  onProgress: (progress: ChatProgress) => void, onResult: (result: ChatResult) => void, onError: () => void) {
   const path = `${messagesPath(planId)}/${messageId}`
   let source: EventSource | undefined
   let retry: ReturnType<typeof setTimeout> | undefined
@@ -42,14 +42,13 @@ export function waitForChatAnswer(planId: number, messageId: number, signal: Abo
       const progress = JSON.parse(event.data) as ChatProgress
       if (progress.attempt < latestAttempt) return
       latestAttempt = progress.attempt
-      onUpdate({
-        messageId: progress.messageId,
-        status: progress.answer ? 'PROCESSING' : 'PENDING',
-        answer: progress.answer,
-      })
+      onProgress(progress)
     })
     stream.addEventListener('answer', (event: MessageEvent<string>) => {
-      if (!signal.aborted) finish(JSON.parse(event.data) as ChatResult)
+      stream.close()
+      if (signal.aborted) return
+      signal.removeEventListener('abort', close)
+      onResult(JSON.parse(event.data) as ChatResult)
     })
     stream.onerror = async () => {
       stream.close()
@@ -58,7 +57,8 @@ export function waitForChatAnswer(planId: number, messageId: number, signal: Abo
         const message = await apiRequest<ChatMessage>(path, { signal })
         if (signal.aborted) return
         if (message.status === 'COMPLETED' || message.status === 'FAILED') {
-          finish({ messageId, status: message.status, answer: message.answer })
+          signal.removeEventListener('abort', close)
+          onResult({ messageId, status: message.status, answer: message.answer })
           return
         }
         retry = setTimeout(connect, 1500)
@@ -68,12 +68,6 @@ export function waitForChatAnswer(planId: number, messageId: number, signal: Abo
         onError()
       }
     }
-  }
-
-  function finish(result: ChatResult) {
-    close()
-    signal.removeEventListener('abort', close)
-    onUpdate(result)
   }
 
   function close() {

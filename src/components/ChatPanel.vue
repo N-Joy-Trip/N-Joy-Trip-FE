@@ -49,7 +49,12 @@ function followAnswer(planId: number, messageId: number, signal: AbortSignal) {
   answerStream?.abort()
   answerStream = new AbortController()
   const streamSignal = AbortSignal.any([signal, answerStream.signal])
-  waitForChatAnswer(planId, messageId, streamSignal, result => {
+  waitForChatAnswer(planId, messageId, streamSignal, progress => {
+    const message = turns.value.find(turn => turn.id === progress.messageId)
+    if (!message) return
+    message.answer = progress.answer
+    void scrollToLatest()
+  }, result => {
     const message = turns.value.find(turn => turn.id === result.messageId)
     if (!message) return
     message.status = result.status
