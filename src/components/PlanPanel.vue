@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onDeactivated, onBeforeUnmount, ref, useTemplateRef } from 'vue'
-import type { Place } from '../places/demoPlaces'
+import type { Place } from '../places/place'
 import type { PlanInput, TripPlan } from '../trips/plans'
 import type { PlanCalendar, PlanEntry } from '../trips/tripPlan'
 import PlanForm from './PlanForm.vue'
