@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onActivated, onDeactivated, ref, useTemplateRef, watch } from 'vue'
+import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import { ApiError } from '../api/client'
 import { useSession } from '../auth/session'
 import ChatPanel from '../components/ChatPanel.vue'
 import PlaceDetail from '../components/PlaceDetail.vue'
@@ -8,10 +9,10 @@ import PlaceSearch from '../components/PlaceSearch.vue'
 import PlanPanel from '../components/PlanPanel.vue'
 import PlanPicker from '../components/PlanPicker.vue'
 import PanelResizeHandle from '../components/PanelResizeHandle.vue'
-import SampleMap from '../components/SampleMap.vue'
+import AttractionMap from '../components/AttractionMap.vue'
 import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
-import { type Place, type PlaceCategory } from '../places/demoPlaces'
+import { type Place, type PlaceCategory } from '../places/place'
 import { loadAttraction, loadAttractionPage } from '../places/attractions'
 import { addPlanPlace, deletePlanPlace, getPlan, movePlanPlace, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
 import { getPlanCalendar, readPlanEntries, rememberPlanEntries, type PlanEntry, type TravelDates } from '../trips/tripPlan'
@@ -69,6 +70,7 @@ async function loadPlan() {
   try {
     plan.value = await getPlan(planId)
     planEntries.value = readPlanEntries(memberId, planId)
+    void restorePlanLocations(memberId, planId)
   } catch (failure) {
     plan.value = undefined
     planError.value = failure instanceof Error ? failure.message : '플랜을 불러오지 못했어요.'
@@ -101,6 +103,27 @@ async function savePlan(input: PlanInput) {
 function setPlanEntries(entries: PlanEntry[]) {
   planEntries.value = entries
   if (member.value && plan.value) rememberPlanEntries(member.value.id, plan.value.id, entries)
+}
+
+async function restorePlanLocations(memberId: number, planId: number) {
+  const missing = new Set(planEntries.value.filter(({ place }) => !place.location).map(({ place }) => place.id))
+  if (!missing.size) return
+  const ids = [...missing]
+  const results = await Promise.allSettled(ids.map(loadAttraction))
+  if (member.value?.id !== memberId || plan.value?.id !== planId) return
+  const locations = new Map(results.flatMap((result) =>
+    result.status === 'fulfilled' && result.value.location ? [[result.value.id, result.value.location] as const] : [],
+  ))
+  const removed = new Set(ids.filter((_, index) => {
+    const result = results[index]
+    return result?.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 404
+  }))
+  if (locations.size || removed.size) {
+    setPlanEntries(planEntries.value.filter(({ place }) => !removed.has(place.id)).map((entry) => {
+      const location = locations.get(entry.place.id)
+      return location ? { ...entry, place: { ...entry.place, location } } : entry
+    }))
+  }
 }
 
 async function changeEntries(change: (planId: number) => Promise<PlanEntry[]>) {
@@ -152,6 +175,8 @@ function savePlanNote(entryId: string, note: string) {
 }
 
 const selectedPlace = ref<Place>()
+const detailLoading = ref(false)
+let detailRequestVersion = 0
 const places = ref<Place[]>([])
 const placesLoading = ref(false)
 const placesError = ref(false)
@@ -159,8 +184,10 @@ const hasMorePlaces = ref(true)
 let nextCursor: number | null = null
 let requestVersion = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
+let placeRequest: AbortController | undefined
 const query = ref('')
 const category = ref<PlaceCategory>()
+const searchKey = computed(() => JSON.stringify([query.value.trim(), category.value]))
 const searchResults = computed(() => places.value)
 const mapRoutes = computed(() => props.activeMenu === 'Place' ? [] : calendar.value.sections.flatMap(({ day, entries }) =>
   day && entries.length ? [{ date: day.date, places: entries.map(({ place }) => place) }] : [],
@@ -177,41 +204,72 @@ const mapPlaces = computed(() => {
 async function loadMorePlaces() {
   if (placesLoading.value || !hasMorePlaces.value) return
   const version = requestVersion
+  const request = new AbortController()
+  placeRequest = request
   placesLoading.value = true
   placesError.value = false
   try {
-    const result = await loadAttractionPage(nextCursor, query.value, category.value)
+    const result = await loadAttractionPage(nextCursor, query.value, category.value, request.signal)
     if (version !== requestVersion) return
     places.value.push(...result.places)
     hasMorePlaces.value = result.hasNext
     nextCursor = result.nextCursor
   } catch {
-    if (version === requestVersion) placesError.value = true
+    if (version === requestVersion && !request.signal.aborted) placesError.value = true
   } finally {
+    if (placeRequest === request) placeRequest = undefined
     if (version === requestVersion) placesLoading.value = false
   }
 }
 
-watch([query, category], () => {
+function searchPlaces(delay = 0) {
   clearTimeout(searchTimer)
   requestVersion++
+  placeRequest?.abort()
   nextCursor = null
   places.value = []
   hasMorePlaces.value = true
   placesLoading.value = false
-  searchTimer = setTimeout(loadMorePlaces, query.value ? 250 : 0)
-}, { immediate: true })
+  placesError.value = false
+  closePlaceDetail()
+  if (delay > 0) {
+    placesLoading.value = true
+    searchTimer = setTimeout(() => {
+      placesLoading.value = false
+      void loadMorePlaces()
+    }, delay)
+  } else {
+    void loadMorePlaces()
+  }
+}
+
+watch(searchKey, () => searchPlaces(query.value.trim() ? 250 : 0), { immediate: true })
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  placeRequest?.abort()
+})
 
 async function selectPlace(place: Place) {
+  const version = ++detailRequestVersion
   selectedPlace.value = place
+  detailLoading.value = true
   placeError.value = ''
   try {
     const detail = await loadAttraction(place.id)
-    if (selectedPlace.value?.id === place.id) selectedPlace.value = detail
+    if (version === detailRequestVersion) selectedPlace.value = detail
   } catch {
     // Keep the list information visible if the detail request fails.
+  } finally {
+    if (version === detailRequestVersion) detailLoading.value = false
   }
 }
+
+function closePlaceDetail() {
+  detailRequestVersion++
+  detailLoading.value = false
+  selectedPlace.value = undefined
+}
+
 const chatOpen = ref(false)
 const chatMounted = ref(false)
 const chat = useTemplateRef('chat')
@@ -236,13 +294,12 @@ async function closeChat() {
     class="planner"
     :style="{ '--open-panel-count': Number(Boolean(activeMenu)) + Number(Boolean(selectedPlace || pickerOpen)) }"
   >
-    <SampleMap
+    <AttractionMap
+      :search-key="searchKey"
       :places="mapPlaces"
       :routes="mapRoutes"
       :highlighted-date="activeMenu === 'Plan' ? highlightedDate : undefined"
       :selected-place="selectedPlace"
-      :compact-markers="activeMenu === 'Place' || mapPlaces.length > 1"
-      :focus-selected="activeMenu === 'Place'"
       details-panel-id="place-detail"
       @select-place="selectPlace"
     />
@@ -269,6 +326,7 @@ async function closeChat() {
           details-panel-id="place-detail"
           @select-place="selectPlace"
           @load-more="loadMorePlaces"
+          @search="searchPlaces()"
         />
         <div v-else-if="activeMenu === 'Plan'" ref="planContent" class="plan-content">
           <PlanPanel
@@ -340,11 +398,12 @@ async function closeChat() {
         :title="selectedPlace?.name ?? ''"
         :inset="Boolean(activeMenu)"
         close-label="장소 상세 닫기"
-        @close="selectedPlace = undefined"
+        @close="closePlaceDetail"
       >
         <PlaceDetail
           v-if="selectedPlace"
           :place="selectedPlace"
+          :loading="detailLoading"
           :in-plan="isInPlan(selectedPlace)"
           :can-add-to-plan="Boolean(plan) && !planLoading"
           :add-pending="placePending"

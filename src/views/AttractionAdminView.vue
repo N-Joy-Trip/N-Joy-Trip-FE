@@ -6,7 +6,7 @@ import {
   createAttraction, deleteAttraction, getAttraction, loadAttractionPage, updateAttraction,
   type AttractionInput, type AttractionType,
 } from '../places/attractions'
-import type { Place } from '../places/demoPlaces'
+import type { Place } from '../places/place'
 
 const types: AttractionType[] = [
   'TOURIST_SPOT', 'CULTURAL_FACILITY', 'FESTIVAL', 'LEISURE_SPORTS',
