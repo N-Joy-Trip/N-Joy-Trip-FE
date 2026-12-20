@@ -122,7 +122,7 @@ function cancelDrag() {
       >
         <span aria-hidden="true"></span>
       </button>
-      <PlacePhoto class="thumbnail" :index="entry.place.photoIndex" :url="entry.place.imageUrl" />
+      <PlacePhoto class="thumbnail" :url="entry.place.imageUrl" />
       <div class="place-info">
         <button
           class="place-title"

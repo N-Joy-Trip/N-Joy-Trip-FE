@@ -1,31 +1,69 @@
 <script setup lang="ts">
-import { computed } from 'vue'
-import type { Place } from '../places/demoPlaces'
+import { computed, onMounted, onBeforeUnmount, ref, useId, useTemplateRef, watch } from 'vue'
+import type { Place } from '../places/place'
 import PlacePhoto from './PlacePhoto.vue'
 
-const props = defineProps<{ place: Place; inPlan: boolean; canAddToPlan?: boolean; addPending?: boolean }>()
+const props = defineProps<{ place: Place; inPlan: boolean; canAddToPlan?: boolean; addPending?: boolean; loading?: boolean }>()
 const emit = defineEmits<{ 'add-to-plan': [place: Place] }>()
 const actionLabel = computed(() => {
   if (props.inPlan) return '일정에 추가됨'
   return props.addPending ? '일정에 추가하는 중' : '일정에 추가'
 })
 
+const descriptionId = useId()
+const descriptionText = useTemplateRef('descriptionText')
+const descriptionExpanded = ref(false)
+const canExpandDescription = ref(false)
+let descriptionObserver: ResizeObserver | undefined
+
+function measureDescription() {
+  const element = descriptionText.value
+  canExpandDescription.value = Boolean(element
+    && element.scrollHeight > Number.parseFloat(getComputedStyle(element).lineHeight) * 3 + 1)
+}
+
+watch(descriptionText, (element) => {
+  descriptionObserver?.disconnect()
+  if (element) descriptionObserver?.observe(element)
+  measureDescription()
+})
+watch(() => props.place.description, () => {
+  descriptionExpanded.value = false
+  measureDescription()
+}, { flush: 'post' })
+onMounted(() => {
+  descriptionObserver = new ResizeObserver(measureDescription)
+  if (descriptionText.value) descriptionObserver.observe(descriptionText.value)
+  measureDescription()
+})
+onBeforeUnmount(() => descriptionObserver?.disconnect())
+
 const facts = computed(() => {
   const { place } = props
 
+  let hoursLabel = '운영시간'
+  let closedLabel = '휴무일'
+  if (place.category === '숙박') hoursLabel = '입실·퇴실'
+  if (place.category === '레포츠') {
+    hoursLabel = '이용시간'
+    closedLabel = '휴장일'
+  }
+  if (place.category === '축제-공연') hoursLabel = '공연 시간'
+
   return [
     { label: '주소', value: place.address ?? place.area },
-    { label: '운영시간', value: place.openingHours },
-    { label: '휴무일', value: place.closedDays },
+    ...(place.operatingFacts ?? []),
+    { label: hoursLabel, value: place.openingHours },
+    { label: closedLabel, value: place.closedDays },
     { label: '전화번호', value: place.phone, href: place.phone ? `tel:${place.phone}` : undefined },
     { label: '주차 여부', value: place.parking === undefined ? undefined : place.parking ? '가능' : '불가' },
-  ]
+  ].filter(({ value }) => value?.trim())
 })
 </script>
 
 <template>
   <div class="place-detail">
-    <PlacePhoto class="hero-photo" :index="place.photoIndex" :url="place.imageUrl" :label="`${place.name} 이미지`" />
+    <PlacePhoto v-if="place.imageUrl" class="hero-photo" :url="place.imageUrl" :label="`${place.name} 이미지`" />
     <button
       v-if="canAddToPlan || inPlan"
       class="add-badge"
@@ -39,15 +77,25 @@ const facts = computed(() => {
       <span class="add-indicator" aria-hidden="true">{{ inPlan ? '✓' : '+' }}</span>
     </button>
     <span class="sr-only" role="status">{{ inPlan ? '이 장소가 일정에 포함되어 있습니다.' : '' }}</span>
-    <p v-if="place.description" class="description">{{ place.description }}</p>
+    <section class="place-intro" aria-label="관광지 소개">
+      <h3>소개</h3>
+      <template v-if="place.description">
+        <p :id="descriptionId" ref="descriptionText" class="description"
+          :class="{ 'is-collapsed': !descriptionExpanded }">{{ place.description }}</p>
+        <button v-if="canExpandDescription" type="button" class="description-toggle"
+          :aria-controls="descriptionId" :aria-expanded="descriptionExpanded"
+          @click="descriptionExpanded = !descriptionExpanded">{{ descriptionExpanded ? '접기' : '더보기' }}</button>
+      </template>
+      <p v-else-if="loading" class="intro-status" role="status">소개를 불러오는 중이에요.</p>
+      <p v-else class="intro-status">등록된 소개가 없어요.</p>
+    </section>
 
     <dl class="place-facts">
       <div v-for="fact in facts" :key="fact.label" class="fact">
         <dt>{{ fact.label }}</dt>
         <dd>
           <a v-if="fact.href" :href="fact.href">{{ fact.value }}</a>
-          <span v-else-if="fact.value">{{ fact.value }}</span>
-          <span v-else class="unknown">정보 없음</span>
+          <span v-else>{{ fact.value }}</span>
         </dd>
       </div>
     </dl>
@@ -63,6 +111,10 @@ const facts = computed(() => {
           </a>
         </li>
       </ul>
+      <p v-if="place.articles.some((article) => article.url.startsWith('https://korean.visitkorea.or.kr/'))"
+        class="article-source">
+        출처 <a href="https://korean.visitkorea.or.kr/" target="_blank" rel="noopener noreferrer">한국관광공사 대한민국 구석구석</a>
+      </p>
     </section>
   </div>
 </template>
@@ -136,11 +188,32 @@ const facts = computed(() => {
   line-height: 1;
 }
 
+.place-intro { margin-top: 0.875rem; }
+.place-intro h3 { margin: 0; font-size: 0.9375rem; }
+.intro-status { margin: 0.35rem 0 0; color: var(--text-muted); font-size: var(--text-small); }
 .description {
-  margin: 0.875rem 0 0;
+  margin: 0.35rem 0 0;
+  white-space: pre-line;
   line-height: 1.55;
   overflow-wrap: anywhere;
   word-break: keep-all;
+}
+
+.description.is-collapsed {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.description-toggle {
+  margin-top: 0.35rem;
+  padding: 0.25rem 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font-size: var(--text-small);
+  font-weight: 700;
 }
 
 .place-facts {
@@ -159,7 +232,7 @@ const facts = computed(() => {
 
 .fact + .fact { border-top: 1px solid var(--border); }
 .fact dt { color: var(--text-muted); font-weight: 650; }
-.fact dd { margin: 0; overflow-wrap: anywhere; }
+.fact dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
 .fact a { color: var(--accent-text); text-underline-offset: 0.18em; }
 .unknown { color: var(--text-muted); }
 .articles h3 { margin: 0 0 0.625rem; font-size: 0.95rem; }
@@ -186,6 +259,8 @@ const facts = computed(() => {
   font-weight: 700;
   letter-spacing: 0.04em;
 }
+.article-source { margin: 0.75rem 0 0; color: var(--text-muted); font-size: var(--text-small); }
+.article-source a { color: inherit; text-underline-offset: 0.18em; }
 .article-title { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.4; font-size: var(--text-small); font-weight: 650; word-break: keep-all; }
 .article-arrow { flex: none; margin-left: auto; align-self: flex-start; color: var(--text-muted); }
 .fact a { font-variant-numeric: tabular-nums; }
