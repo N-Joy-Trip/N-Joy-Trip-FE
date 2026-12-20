@@ -1,5 +1,5 @@
 import { apiRequest } from '../api/client'
-import type { Place, PlaceCategory } from './place'
+import type { MapViewport, Place, PlaceCategory } from './place'
 
 export type AttractionType = 'TOURIST_SPOT' | 'CULTURAL_FACILITY' | 'FESTIVAL' | 'LEISURE_SPORTS'
   | 'ACCOMMODATION' | 'SHOPPING' | 'RESTAURANT'
@@ -32,11 +32,12 @@ interface AttractionSummary {
   latitude: number
   longitude: number
   type: AttractionType
+  distanceKm?: number | null
 }
 
-interface AttractionPage {
+interface AttractionPage<Cursor = number> {
   content: AttractionSummary[]
-  nextCursor: number | null
+  nextCursor: Cursor | null
   hasNext: boolean
 }
 
@@ -63,6 +64,7 @@ function toPlace(attraction: AttractionSummary): Place {
     imageUrl: attraction.imageUrl ?? undefined,
     location: { latitude: attraction.latitude, longitude: attraction.longitude },
     address: attraction.address,
+    distanceKm: attraction.distanceKm ?? undefined,
   }
 }
 
@@ -73,6 +75,32 @@ export async function loadAttractionPage(cursor: number | null, name: string, ca
   if (category) params.set('type', typeByCategory[category])
   const result = await apiRequest<AttractionPage>(`/api/attractions?${params}`, { signal })
   return { places: result.content.map(toPlace), nextCursor: result.nextCursor, hasNext: result.hasNext }
+}
+
+export const placeSearchEnabled = import.meta.env.VITE_ATTRACTION_SEARCH_ENABLED === 'true'
+
+export async function searchAttractions(cursor: string | null, query: string, category: PlaceCategory | undefined,
+  scope: MapViewport | undefined, signal?: AbortSignal) {
+  const params = new URLSearchParams({ size: '20', q: query.trim() })
+  if (cursor !== null) params.set('cursor', cursor)
+  if (category) params.set('type', typeByCategory[category])
+  if (scope) {
+    params.set('north', String(scope.north))
+    params.set('south', String(scope.south))
+    params.set('east', String(scope.east))
+    params.set('west', String(scope.west))
+    params.set('latitude', String(scope.latitude))
+    params.set('longitude', String(scope.longitude))
+  }
+  const result = await apiRequest<AttractionPage<string>>(`/api/attractions/search?${params}`, { signal })
+  return { places: result.content.map(toPlace), nextCursor: result.nextCursor, hasNext: result.hasNext }
+}
+
+export async function suggestAttractions(query: string, category?: PlaceCategory, signal?: AbortSignal) {
+  const params = new URLSearchParams({ q: query.trim() })
+  if (category) params.set('type', typeByCategory[category])
+  const results = await apiRequest<AttractionSummary[]>(`/api/attractions/suggestions?${params}`, { signal })
+  return results.map(toPlace)
 }
 
 export async function loadAttraction(id: string): Promise<Place> {

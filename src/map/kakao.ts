@@ -5,11 +5,15 @@ interface LatLng {
 
 interface LatLngBounds {
   extend(position: LatLng): void
+  getSouthWest(): LatLng
+  getNorthEast(): LatLng
 }
 
 export interface KakaoMap {
   relayout(): void
   setCenter(position: LatLng): void
+  getCenter(): LatLng
+  getBounds(): LatLngBounds
   getLevel(): number
   setLevel(level: number): void
   setBounds(bounds: LatLngBounds, top: number, right: number, bottom: number, left: number): void
