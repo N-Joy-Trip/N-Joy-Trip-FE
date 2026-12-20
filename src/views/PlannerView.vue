@@ -417,6 +417,7 @@ async function closeChat() {
       v-if="chatMounted"
       v-show="chatOpen"
       ref="chat"
+      :open="chatOpen"
       :plan-id="plan?.id"
       :plan-error="plan ? undefined : planError"
       :plan-loading="planLoading"
