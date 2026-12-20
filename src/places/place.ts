@@ -10,6 +10,7 @@ export interface Place {
   description?: string
   location?: { latitude: number; longitude: number }
   address?: string
+  distanceKm?: number
   openingHours?: string
   closedDays?: string
   phone?: string
@@ -17,4 +18,13 @@ export interface Place {
   operatingFacts?: { label: string; value: string }[]
   imageUrl?: string
   articles?: { url: string; title: string; imageUrl: string | null }[]
+}
+
+export type MapViewport = {
+  north: number
+  south: number
+  east: number
+  west: number
+  latitude: number
+  longitude: number
 }

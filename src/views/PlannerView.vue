@@ -12,8 +12,8 @@ import PanelResizeHandle from '../components/PanelResizeHandle.vue'
 import AttractionMap from '../components/AttractionMap.vue'
 import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
-import { type Place, type PlaceCategory } from '../places/place'
-import { loadAttraction, loadAttractionPage } from '../places/attractions'
+import type { MapViewport, Place, PlaceCategory } from '../places/place'
+import { loadAttraction, loadAttractionPage, placeSearchEnabled, searchAttractions, suggestAttractions } from '../places/attractions'
 import { addPlanPlace, deletePlanPlace, getPlan, movePlanPlace, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
 import { getPlanCalendar, readPlanEntries, rememberPlanEntries, type PlanEntry, type TravelDates } from '../trips/tripPlan'
 
@@ -181,13 +181,18 @@ const places = ref<Place[]>([])
 const placesLoading = ref(false)
 const placesError = ref(false)
 const hasMorePlaces = ref(true)
-let nextCursor: number | null = null
+let nextCursor: number | string | null = null
 let requestVersion = 0
 let searchTimer: ReturnType<typeof setTimeout> | undefined
 let placeRequest: AbortController | undefined
 const query = ref('')
+const submittedQuery = ref('')
 const category = ref<PlaceCategory>()
-const searchKey = computed(() => JSON.stringify([query.value.trim(), category.value]))
+const scope = ref<MapViewport>()
+const focusPlace = ref<Place>()
+const suggestions = ref<Place[]>([])
+const activeQuery = computed(() => placeSearchEnabled ? submittedQuery.value : query.value.trim())
+const searchKey = computed(() => JSON.stringify([activeQuery.value, category.value, scope.value]))
 const searchResults = computed(() => places.value)
 const mapRoutes = computed(() => props.activeMenu === 'Place' ? [] : calendar.value.sections.flatMap(({ day, entries }) =>
   day && entries.length ? [{ date: day.date, places: entries.map(({ place }) => place) }] : [],
@@ -209,7 +214,11 @@ async function loadMorePlaces() {
   placesLoading.value = true
   placesError.value = false
   try {
-    const result = await loadAttractionPage(nextCursor, query.value, category.value, request.signal)
+    const result = placeSearchEnabled
+      ? await searchAttractions(typeof nextCursor === 'string' ? nextCursor : null, activeQuery.value,
+        category.value, scope.value, request.signal)
+      : await loadAttractionPage(typeof nextCursor === 'number' ? nextCursor : null, activeQuery.value,
+        category.value, request.signal)
     if (version !== requestVersion) return
     places.value.push(...result.places)
     hasMorePlaces.value = result.hasNext
@@ -243,7 +252,50 @@ function searchPlaces(delay = 0) {
   }
 }
 
-watch(searchKey, () => searchPlaces(query.value.trim() ? 250 : 0), { immediate: true })
+function submitSearch() {
+  const keyword = query.value.trim()
+  if (!placeSearchEnabled || (!scope.value && submittedQuery.value === keyword)) {
+    searchPlaces()
+    return
+  }
+  scope.value = undefined
+  submittedQuery.value = keyword
+}
+
+function searchLocation(viewport: MapViewport) {
+  scope.value = viewport
+  submittedQuery.value = query.value.trim()
+}
+
+async function chooseSuggestion(place: Place) {
+  query.value = place.name
+  submittedQuery.value = place.name
+  scope.value = undefined
+  await nextTick()
+  focusPlace.value = place
+  void selectPlace(place)
+}
+
+watch(searchKey, () => searchPlaces(!placeSearchEnabled && activeQuery.value ? 250 : 0), { immediate: true })
+watch([query, category, () => props.activeMenu], ([value, type, menu], _, onCleanup) => {
+  suggestions.value = []
+  const keyword = value.trim()
+  if (!placeSearchEnabled || menu !== 'Place' || keyword.length < 2 || keyword === submittedQuery.value) return
+
+  const request = new AbortController()
+  const timer = setTimeout(async () => {
+    try {
+      const results = await suggestAttractions(keyword, type, request.signal)
+      if (!request.signal.aborted) suggestions.value = results
+    } catch {
+      // A suggestion failure leaves the main search form available.
+    }
+  }, 180)
+  onCleanup(() => {
+    clearTimeout(timer)
+    request.abort()
+  })
+})
 onBeforeUnmount(() => {
   clearTimeout(searchTimer)
   placeRequest?.abort()
@@ -292,21 +344,25 @@ async function closeChat() {
 <template>
   <main
     class="planner"
-    :style="{ '--open-panel-count': Number(Boolean(activeMenu)) + Number(Boolean(selectedPlace || pickerOpen)) }"
+    :class="{ 'planner--with-panel': activeMenu || pickerOpen }"
   >
     <AttractionMap
       :search-key="searchKey"
+      :regional-search="placeSearchEnabled && activeMenu === 'Place'"
+      :scope="scope"
+      :focus-place="focusPlace"
       :places="mapPlaces"
       :routes="mapRoutes"
       :highlighted-date="activeMenu === 'Plan' ? highlightedDate : undefined"
       :selected-place="selectedPlace"
       details-panel-id="place-detail"
       @select-place="selectPlace"
+      @search-location="searchLocation"
     />
 
-    <div v-show="activeMenu || selectedPlace" class="side-panels">
+    <div v-show="activeMenu || pickerOpen" class="side-panels">
       <SidePanel
-        v-show="activeMenu"
+        v-show="activeMenu && !pickerOpen"
         id="menu-panel"
         :title="activeMenu ?? ''"
         fixed-header
@@ -319,6 +375,8 @@ async function closeChat() {
           v-model:query="query"
           v-model:category="category"
           :places="searchResults"
+          :suggestions="suggestions"
+          :enhanced="placeSearchEnabled"
           :loading="placesLoading"
           :error="placesError"
           :has-more="hasMorePlaces"
@@ -326,7 +384,8 @@ async function closeChat() {
           details-panel-id="place-detail"
           @select-place="selectPlace"
           @load-more="loadMorePlaces"
-          @search="searchPlaces()"
+          @search="submitSearch"
+          @select-suggestion="chooseSuggestion"
         />
         <div v-else-if="activeMenu === 'Plan'" ref="planContent" class="plan-content">
           <PlanPanel
@@ -376,7 +435,6 @@ async function closeChat() {
         title="여행 선택"
         close-label="여행 선택 닫기"
         fixed-header
-        inset
         @close="closePicker"
         @keydown.esc.stop="closePicker"
       >
@@ -390,28 +448,29 @@ async function closeChat() {
         </template>
         <PlanPicker v-model:creating="pickerCreating" @select="closePicker" />
       </SidePanel>
-
-      <SidePanel
-        v-show="selectedPlace && !pickerOpen"
-        :key="selectedPlace?.id"
-        id="place-detail"
-        :title="selectedPlace?.name ?? ''"
-        :inset="Boolean(activeMenu)"
-        close-label="장소 상세 닫기"
-        @close="closePlaceDetail"
-      >
-        <PlaceDetail
-          v-if="selectedPlace"
-          :place="selectedPlace"
-          :loading="detailLoading"
-          :in-plan="isInPlan(selectedPlace)"
-          :can-add-to-plan="Boolean(plan) && !planLoading"
-          :add-pending="placePending"
-          @add-to-plan="addToPlan"
-        />
-        <p v-if="placeError" class="place-error" role="alert">{{ placeError }}</p>
-      </SidePanel>
     </div>
+
+    <SidePanel
+      v-show="selectedPlace && !pickerOpen"
+      :key="selectedPlace?.id"
+      id="place-detail"
+      class="place-detail-overlay"
+      :title="selectedPlace?.name ?? ''"
+      :inset="Boolean(activeMenu)"
+      close-label="장소 상세 닫기"
+      @close="closePlaceDetail"
+    >
+      <PlaceDetail
+        v-if="selectedPlace"
+        :place="selectedPlace"
+        :loading="detailLoading"
+        :in-plan="isInPlan(selectedPlace)"
+        :can-add-to-plan="Boolean(plan) && !planLoading"
+        :add-pending="placePending"
+        @add-to-plan="addToPlan"
+      />
+      <p v-if="placeError" class="place-error" role="alert">{{ placeError }}</p>
+    </SidePanel>
 
     <ChatPanel
       v-if="chatMounted"
@@ -441,11 +500,21 @@ async function closeChat() {
 .planner {
   --chat-edge: max(0.5rem, var(--space-edge) - 0.375rem);
   --panel-gap: 0.75rem;
-  --side-width: min(21rem, (100vw - var(--rail-width) - max(var(--space-edge), var(--panel-gap))) / 2);
-  --open-panel-gap: calc(var(--panel-gap) * max(0, var(--open-panel-count) - 1));
-  --left-overlay-width: calc(var(--rail-width) + var(--side-width) * var(--open-panel-count) + var(--open-panel-gap));
+  --side-width: 100%;
+  --panel-share: 0;
+  --panel-width: calc(100% * var(--panel-share));
+  --panel-height: 0px;
   position: absolute;
   inset: 0;
+  display: grid;
+  grid-template: "panel map" minmax(0, 1fr) / var(--panel-width) minmax(0, 1fr);
+  padding-inline-start: var(--rail-width);
+}
+
+.planner--with-panel { --panel-share: 0.3; --panel-height: 30%; }
+
+@media (max-width: 58rem) {
+  .planner { grid-template: "map" minmax(0, 1fr) "panel" var(--panel-height) / minmax(0, 1fr); }
 }
 
 .plan-notice { padding: var(--space-panel); color: var(--text-muted); }
@@ -470,28 +539,42 @@ async function closeChat() {
 .trip-picker-icon::after { top: 0.59rem; }
 
 .side-panels {
-  position: absolute;
-  z-index: 3;
-  inset: 0 auto 0 var(--rail-width);
+  grid-area: panel;
   display: flex;
-  gap: var(--panel-gap);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--surface);
 }
 
 .side-panels > .trip-picker-panel {
   align-self: flex-end;
-  width: 16.5rem;
   --trip-picker-max-height: min(26rem, 65dvh);
   height: clamp(min(10rem, var(--trip-picker-max-height)), var(--trip-picker-height, min(14rem, 50dvh)), var(--trip-picker-max-height));
 }
 
 .create-trip-button { min-height: 2rem; padding-inline: 0.55rem; border: 1px solid var(--accent); border-radius: var(--radius-control); font-size: var(--text-small); }
 
-@media (max-width: 40rem) {
-  .side-panels > .trip-picker-panel {
-    position: absolute;
-    inset-block-end: 0;
-    inset-inline-start: 0;
-    width: min(16.5rem, calc(100vw - var(--rail-width) - var(--panel-gap)));
+@media (max-width: 58rem) {
+  .side-panels { border-top: 1px solid var(--border); }
+  .side-panels > .trip-picker-panel { height: 100%; }
+}
+
+.place-detail-overlay {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  inset-inline-start: calc(var(--rail-width) + (100% - var(--rail-width)) * var(--panel-share));
+  width: min(21rem, calc((100% - var(--rail-width)) * 0.32));
+}
+
+.place-detail-overlay.side-panel--inset { margin-inline-start: var(--panel-gap); }
+
+@media (max-width: 58rem) {
+  .place-detail-overlay {
+    inset-inline-start: var(--rail-width);
+    inset-block-end: var(--panel-height);
+    width: min(21rem, calc((100% - var(--rail-width)) * 0.82));
   }
 }
 
