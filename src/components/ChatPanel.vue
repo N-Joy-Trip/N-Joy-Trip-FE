@@ -1,48 +1,110 @@
 <script setup lang="ts">
-import { computed, nextTick, reactive, ref, useTemplateRef } from 'vue'
+import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import PanelResizeHandle from './PanelResizeHandle.vue'
 import { useSession } from '../auth/session'
-import { getConversation, mockChatReply, type ChatTurn } from '../chat/chatMock'
+import { loadChatMessages, postChatMessage, waitForChatAnswer, type ChatMessage } from '../chat/chatApi'
 
-const props = defineProps<{ planId?: number; planError?: string; planLoading?: boolean }>()
+const props = defineProps<{ open: boolean; planId?: number; planError?: string; planLoading?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const { member } = useSession()
 const draft = ref('')
-const conversation = computed(() => {
-  if (!member.value || props.planId === undefined) return null
-  return reactive(getConversation(member.value.id, props.planId))
-})
-const turns = computed(() => conversation.value?.turns ?? [])
-const pending = computed(() => conversation.value?.pending ?? false)
+const turns = ref<ChatMessage[]>([])
+const nextCursor = ref<number | null>(null)
+const loading = ref(false)
+const sending = ref(false)
+const error = ref('')
+const canChat = computed(() => Boolean(member.value) && props.planId !== undefined)
+const pendingMessage = computed(() => turns.value.find(turn => turn.status === 'PENDING' || turn.status === 'PROCESSING'))
+const pending = computed(() => sending.value || Boolean(pendingMessage.value))
+const composerDisabled = computed(() => pending.value || loading.value)
 const panel = useTemplateRef('panel')
 const history = useTemplateRef('history')
 const input = useTemplateRef('input')
 const height = ref<number>()
+let session: AbortController | undefined
+let answerStream: AbortController | undefined
 
 defineExpose({ focusInput: () => (input.value ?? panel.value)?.focus({ preventScroll: true }) })
+
+watch(() => [props.open, props.planId, member.value?.id], (_, __, onCleanup) => {
+  const controller = new AbortController()
+  session = controller
+  onCleanup(() => controller.abort())
+  turns.value = []
+  nextCursor.value = null
+  loading.value = false
+  sending.value = false
+  error.value = ''
+  if (props.open && canChat.value) void loadHistory()
+}, { immediate: true })
 
 async function scrollToLatest() {
   await nextTick()
   if (history.value) history.value.scrollTop = history.value.scrollHeight
 }
 
+function followAnswer(planId: number, messageId: number, signal: AbortSignal) {
+  answerStream?.abort()
+  answerStream = new AbortController()
+  const streamSignal = AbortSignal.any([signal, answerStream.signal])
+  waitForChatAnswer(planId, messageId, streamSignal, result => {
+    const message = turns.value.find(turn => turn.id === result.messageId)
+    if (!message) return
+    message.status = result.status
+    message.answer = result.answer
+    void scrollToLatest()
+  }, () => { error.value = '답변 연결이 끊겼어요. 채팅을 다시 불러와 주세요.' })
+}
+
+async function loadHistory(before?: number) {
+  const { planId } = props
+  const signal = session?.signal
+  if (planId === undefined || !signal || loading.value) return
+  loading.value = true
+  error.value = ''
+  const previousHeight = history.value?.scrollHeight ?? 0
+  try {
+    const page = await loadChatMessages(planId, signal, before)
+    if (signal.aborted) return
+    nextCursor.value = page.nextCursor
+    if (before !== undefined) {
+      turns.value.unshift(...page.content.reverse())
+      await nextTick()
+      if (!signal.aborted && history.value) history.value.scrollTop += history.value.scrollHeight - previousHeight
+      return
+    }
+    answerStream?.abort()
+    turns.value = page.content.reverse()
+    const message = pendingMessage.value
+    if (message) followAnswer(planId, message.id, signal)
+    await scrollToLatest()
+  } catch (cause) {
+    if (!signal.aborted) error.value = cause instanceof Error ? cause.message : '채팅을 불러오지 못했어요.'
+  } finally {
+    if (!signal.aborted) loading.value = false
+  }
+}
+
 async function sendMessage() {
   const text = draft.value.trim()
-  const room = conversation.value
-  if (!room || room.pending || !text) return
-
-  room.pending = true
-  const turn = reactive<ChatTurn>({ id: room.turns.length + 1, question: text })
-  room.turns.push(turn)
-  draft.value = ''
-  await scrollToLatest()
+  const { planId } = props
+  const signal = session?.signal
+  if (planId === undefined || !signal || composerDisabled.value || !text) return
+  sending.value = true
+  error.value = ''
   try {
-    turn.answer = await mockChatReply()
+    const message = await postChatMessage(planId, text, signal)
+    if (signal.aborted) return
+    turns.value.push(message)
+    draft.value = ''
+    followAnswer(planId, message.id, signal)
     await scrollToLatest()
+  } catch (cause) {
+    if (!signal.aborted) error.value = cause instanceof Error ? cause.message : '메시지를 보내지 못했어요.'
   } finally {
-    room.pending = false
+    if (!signal.aborted) sending.value = false
   }
 }
 </script>
@@ -64,23 +126,31 @@ async function sendMessage() {
       </button>
     </header>
     <div id="chat-history" ref="history" class="chat-history" role="log" aria-label="채팅 기록">
+      <button v-if="nextCursor !== null" class="history-action" type="button" :disabled="loading"
+        @click="loadHistory(nextCursor)">이전 대화</button>
       <template v-for="turn in turns" :key="turn.id">
         <p class="bubble user"><span class="sr-only">나: </span>{{ turn.question }}</p>
-        <p v-if="turn.answer" class="bubble"><span class="sr-only">여행 챗봇: </span>{{ turn.answer }}</p>
+        <p v-if="turn.answer" class="bubble" :aria-hidden="turn.status !== 'COMPLETED' || undefined">
+          <span class="sr-only">여행 챗봇: </span>{{ turn.answer }}
+        </p>
+        <p v-else-if="turn.status === 'FAILED'" class="chat-status">답변을 만들지 못했어요. 다시 질문해 주세요.</p>
       </template>
-      <p v-if="pending" class="chat-status" role="status">답변을 준비하고 있어요.</p>
+      <div v-if="error" class="chat-status" role="alert">
+        {{ error }} <button class="history-action" type="button" @click="loadHistory()">다시 불러오기</button>
+      </div>
+      <p v-else-if="pending && !pendingMessage?.answer" class="chat-status" role="status">답변을 준비하고 있어요.</p>
       <div v-if="!member" class="chat-login">
         <p>여행 채팅을 이용하려면 로그인해 주세요.</p>
         <RouterLink :to="{ name: 'login' }">로그인</RouterLink>
       </div>
-      <p v-else-if="!conversation" class="chat-status" role="status">
+      <p v-else-if="!canChat" class="chat-status" role="status">
         {{ planError || (planLoading ? '여행을 불러오는 중이에요.' : '채팅하려면 먼저 여행을 선택해 주세요.') }}
       </p>
     </div>
-    <form v-if="conversation" class="composer" @submit.prevent="sendMessage">
+    <form v-if="canChat" class="composer" @submit.prevent="sendMessage">
       <label for="chat-input" class="sr-only">메시지</label>
-      <input id="chat-input" ref="input" v-model="draft" :disabled="pending" maxlength="2000" placeholder="어떤 여행을 생각하고 있나요?" />
-      <button class="primary-action" type="submit" :disabled="pending || !draft.trim()">보내기</button>
+      <input id="chat-input" ref="input" v-model="draft" :disabled="composerDisabled" maxlength="2000" placeholder="어떤 여행을 생각하고 있나요?" />
+      <button class="primary-action" type="submit" :disabled="composerDisabled || !draft.trim()">보내기</button>
     </form>
   </section>
 </template>
@@ -108,6 +178,8 @@ async function sendMessage() {
   box-shadow: var(--panel-shadow);
 }
 
+
+.history-action { align-self: center; cursor: pointer; }
 
 .chat-status { margin: 0; font-size: var(--text-small); color: var(--text-muted); }
 
@@ -139,6 +211,7 @@ h2 { margin: 0; font-size: 1rem; }
   background: var(--surface-hover);
   font-size: var(--text-small);
   line-height: 1.45;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
