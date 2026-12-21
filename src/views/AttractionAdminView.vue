@@ -8,14 +8,13 @@ import {
 } from '../places/attractions'
 import type { Place } from '../places/place'
 
-const types: AttractionType[] = [
-  'TOURIST_SPOT', 'CULTURAL_FACILITY', 'FESTIVAL', 'LEISURE_SPORTS',
+const types: Exclude<AttractionType, 'FESTIVAL'>[] = [
+  'TOURIST_SPOT', 'CULTURAL_FACILITY', 'LEISURE_SPORTS',
   'ACCOMMODATION', 'SHOPPING', 'RESTAURANT',
 ]
-const typeLabels: Record<AttractionType, string> = {
+const typeLabels: Record<Exclude<AttractionType, 'FESTIVAL'>, string> = {
   TOURIST_SPOT: '관광지',
   CULTURAL_FACILITY: '문화시설',
-  FESTIVAL: '축제·공연',
   LEISURE_SPORTS: '레포츠',
   ACCOMMODATION: '숙박',
   SHOPPING: '쇼핑',
