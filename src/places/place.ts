@@ -1,6 +1,6 @@
-export const placeCategories = ['관광지', '문화시설', '축제-공연', '레포츠', '숙박', '쇼핑', '음식점'] as const
+export const placeCategories = ['관광지', '문화시설', '레포츠', '숙박', '쇼핑', '음식점'] as const
 
-export type PlaceCategory = (typeof placeCategories)[number]
+export type PlaceCategory = (typeof placeCategories)[number] | '축제-공연'
 
 export interface Place {
   id: string
