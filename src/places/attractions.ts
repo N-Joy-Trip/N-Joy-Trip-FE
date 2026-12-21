@@ -68,13 +68,17 @@ function toPlace(attraction: AttractionSummary): Place {
   }
 }
 
+function toDiscoverablePlaces(attractions: AttractionSummary[]): Place[] {
+  return attractions.filter((attraction) => attraction.type !== 'FESTIVAL').map(toPlace)
+}
+
 export async function loadAttractionPage(cursor: number | null, name: string, category?: PlaceCategory, signal?: AbortSignal) {
   const params = new URLSearchParams({ size: '20' })
   if (cursor !== null) params.set('cursor', String(cursor))
   if (name.trim()) params.set('name', name.trim())
   if (category) params.set('type', typeByCategory[category])
   const result = await apiRequest<AttractionPage>(`/api/attractions?${params}`, { signal })
-  return { places: result.content.map(toPlace), nextCursor: result.nextCursor, hasNext: result.hasNext }
+  return { places: toDiscoverablePlaces(result.content), nextCursor: result.nextCursor, hasNext: result.hasNext }
 }
 
 export const placeSearchEnabled = import.meta.env.VITE_ATTRACTION_SEARCH_ENABLED === 'true'
@@ -93,14 +97,14 @@ export async function searchAttractions(cursor: string | null, query: string, ca
     params.set('longitude', String(scope.longitude))
   }
   const result = await apiRequest<AttractionPage<string>>(`/api/attractions/search?${params}`, { signal })
-  return { places: result.content.map(toPlace), nextCursor: result.nextCursor, hasNext: result.hasNext }
+  return { places: toDiscoverablePlaces(result.content), nextCursor: result.nextCursor, hasNext: result.hasNext }
 }
 
 export async function suggestAttractions(query: string, category?: PlaceCategory, signal?: AbortSignal) {
   const params = new URLSearchParams({ q: query.trim() })
   if (category) params.set('type', typeByCategory[category])
   const results = await apiRequest<AttractionSummary[]>(`/api/attractions/suggestions?${params}`, { signal })
-  return results.map(toPlace)
+  return toDiscoverablePlaces(results)
 }
 
 export async function loadAttraction(id: string): Promise<Place> {
