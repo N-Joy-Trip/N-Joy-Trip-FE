@@ -1,15 +1,19 @@
 import { apiBaseUrl, apiRequest } from '../api/client'
+import type { AttractionSummary } from '../places/attractions'
+
+export type ChatRecommendation = AttractionSummary & { evidence: string | null }
 
 export type ChatMessage = {
   id: number
   question: string
   answer: string | null
   proposalId?: number | null
+  recommendations?: ChatRecommendation[]
   status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
 }
 
 type ChatPage = { content: ChatMessage[]; nextCursor: number | null; hasNext: boolean }
-type ChatResult = Pick<ChatMessage, 'answer' | 'status' | 'proposalId'> & { messageId: number }
+type ChatResult = Pick<ChatMessage, 'answer' | 'status' | 'proposalId' | 'recommendations'> & { messageId: number }
 type ChatProgress = { messageId: number; attempt: number; answer: string }
 
 function messagesPath(planId: number) {
@@ -61,6 +65,7 @@ export function waitForChatAnswer(planId: number, messageId: number, signal: Abo
           signal.removeEventListener('abort', close)
           onResult({
             messageId, status: message.status, answer: message.answer, proposalId: message.proposalId,
+            recommendations: message.recommendations,
           })
           return
         }
