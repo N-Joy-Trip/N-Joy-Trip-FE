@@ -24,7 +24,7 @@ export interface AttractionResponse {
 
 export type AttractionInput = Omit<AttractionResponse, 'id' | 'operatingFacts'>
 
-interface AttractionSummary {
+export interface AttractionSummary {
   attractionId: number
   name: string
   address: string
@@ -55,7 +55,7 @@ const typeByCategory = Object.fromEntries(
   Object.entries(categoryByType).map(([type, category]) => [category, type]),
 ) as Record<PlaceCategory, AttractionType>
 
-function toPlace(attraction: AttractionSummary): Place {
+export function toPlace(attraction: AttractionSummary): Place {
   return {
     id: String(attraction.attractionId),
     name: attraction.name,
