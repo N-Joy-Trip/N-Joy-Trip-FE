@@ -338,6 +338,14 @@ async function openChat() {
   chat.value?.focusInput()
 }
 
+async function openRecommendedPlace(place: Place) {
+  chatOpen.value = false
+  pickerOpen.value = false
+  void selectPlace(place)
+  await nextTick()
+  document.querySelector<HTMLButtonElement>('#place-detail .close-button')?.focus()
+}
+
 async function closeChat() {
   chatOpen.value = false
   await nextTick()
@@ -488,6 +496,7 @@ async function closeChat() {
       :plan-error="plan ? undefined : planError"
       :plan-loading="planLoading"
       :refresh-itinerary="refreshPlanPlaces"
+      @open-attraction="openRecommendedPlace"
       @close="closeChat"
     />
     <button

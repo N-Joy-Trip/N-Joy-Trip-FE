@@ -2,6 +2,8 @@
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
 import ChatProposalCard from './ChatProposalCard.vue'
+import ChatRecommendations from './ChatRecommendations.vue'
+import type { Place } from '../places/place'
 import PanelResizeHandle from './PanelResizeHandle.vue'
 import { useSession } from '../auth/session'
 import { loadChatMessages, postChatMessage, waitForChatAnswer, type ChatMessage } from '../chat/chatApi'
@@ -13,7 +15,7 @@ const props = defineProps<{
   planLoading?: boolean
   refreshItinerary: (planId: number) => void
 }>()
-const emit = defineEmits<{ close: [] }>()
+const emit = defineEmits<{ close: []; 'open-attraction': [place: Place] }>()
 
 const { member } = useSession()
 const draft = ref('')
@@ -65,6 +67,7 @@ function followAnswer(planId: number, messageId: number, signal: AbortSignal) {
     const message = turns.value.find(turn => turn.id === result.messageId)
     if (!message) return
     message.proposalId = result.proposalId ?? null
+    message.recommendations = result.recommendations ?? []
     message.status = result.status
     message.answer = result.answer
     void scrollToLatest()
@@ -147,6 +150,11 @@ async function sendMessage() {
           <span class="sr-only">여행 챗봇: </span>{{ turn.answer }}
         </p>
         <p v-else-if="turn.status === 'FAILED'" class="chat-status">답변을 만들지 못했어요. 다시 질문해 주세요.</p>
+        <ChatRecommendations
+          v-if="turn.status === 'COMPLETED' && turn.recommendations?.length"
+          :recommendations="turn.recommendations"
+          @open-attraction="emit('open-attraction', $event)"
+        />
         <ChatProposalCard
           v-if="planId !== undefined && turn.status === 'COMPLETED' && turn.proposalId != null"
           :key="turn.proposalId"
