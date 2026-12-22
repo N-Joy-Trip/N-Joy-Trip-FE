@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
+import ChatProposalCard from './ChatProposalCard.vue'
 import PanelResizeHandle from './PanelResizeHandle.vue'
 import { useSession } from '../auth/session'
 import { loadChatMessages, postChatMessage, waitForChatAnswer, type ChatMessage } from '../chat/chatApi'
 
-const props = defineProps<{ open: boolean; planId?: number; planError?: string; planLoading?: boolean }>()
+const props = defineProps<{
+  open: boolean
+  planId?: number
+  planError?: string
+  planLoading?: boolean
+  refreshItinerary: (planId: number) => void
+}>()
 const emit = defineEmits<{ close: [] }>()
 
 const { member } = useSession()
@@ -57,6 +64,7 @@ function followAnswer(planId: number, messageId: number, signal: AbortSignal) {
   }, result => {
     const message = turns.value.find(turn => turn.id === result.messageId)
     if (!message) return
+    message.proposalId = result.proposalId ?? null
     message.status = result.status
     message.answer = result.answer
     void scrollToLatest()
@@ -139,6 +147,13 @@ async function sendMessage() {
           <span class="sr-only">여행 챗봇: </span>{{ turn.answer }}
         </p>
         <p v-else-if="turn.status === 'FAILED'" class="chat-status">답변을 만들지 못했어요. 다시 질문해 주세요.</p>
+        <ChatProposalCard
+          v-if="planId !== undefined && turn.status === 'COMPLETED' && turn.proposalId != null"
+          :key="turn.proposalId"
+          :plan-id="planId"
+          :proposal-id="turn.proposalId"
+          :refresh-itinerary="refreshItinerary"
+        />
       </template>
       <div v-if="error" class="chat-status" role="alert">
         {{ error }} <button class="history-action" type="button" @click="loadHistory()">다시 불러오기</button>

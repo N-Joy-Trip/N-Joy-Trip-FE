@@ -4,11 +4,12 @@ export type ChatMessage = {
   id: number
   question: string
   answer: string | null
+  proposalId?: number | null
   status: 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED'
 }
 
 type ChatPage = { content: ChatMessage[]; nextCursor: number | null; hasNext: boolean }
-type ChatResult = Pick<ChatMessage, 'answer' | 'status'> & { messageId: number }
+type ChatResult = Pick<ChatMessage, 'answer' | 'status' | 'proposalId'> & { messageId: number }
 type ChatProgress = { messageId: number; attempt: number; answer: string }
 
 function messagesPath(planId: number) {
@@ -58,7 +59,9 @@ export function waitForChatAnswer(planId: number, messageId: number, signal: Abo
         if (signal.aborted) return
         if (message.status === 'COMPLETED' || message.status === 'FAILED') {
           signal.removeEventListener('abort', close)
-          onResult({ messageId, status: message.status, answer: message.answer })
+          onResult({
+            messageId, status: message.status, answer: message.answer, proposalId: message.proposalId,
+          })
           return
         }
         retry = setTimeout(connect, 1500)
