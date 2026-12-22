@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onActivated, onBeforeUnmount, onDeactivated, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { ApiError } from '../api/client'
 import { useSession } from '../auth/session'
 import ChatPanel from '../components/ChatPanel.vue'
 import PlaceDetail from '../components/PlaceDetail.vue'
@@ -14,7 +13,7 @@ import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
 import type { MapViewport, Place, PlaceCategory } from '../places/place'
 import { loadAttraction, loadAttractionPage, placeSearchEnabled, searchAttractions, suggestAttractions } from '../places/attractions'
-import { addPlanPlace, deletePlanPlace, getPlan, movePlanPlace, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
+import { addPlanPlace, deletePlanPlace, getPlan, getPlanPlaces, movePlanPlace, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
 import { getPlanCalendar, readPlanEntries, rememberPlanEntries, type PlanEntry, type TravelDates } from '../trips/tripPlan'
 
 const props = defineProps<{ activeMenu?: PlannerMenu; planId?: number }>()
@@ -27,6 +26,8 @@ const planLoading = ref(false)
 const planError = ref('')
 const placePending = ref(false)
 const placeError = ref('')
+const placesRefreshing = ref(false)
+const placesRefreshNeeded = ref(false)
 const planContent = useTemplateRef('planContent')
 const highlightedDate = ref<string>()
 const travelDates = computed<TravelDates>(() => {
@@ -69,8 +70,7 @@ async function loadPlan() {
   planError.value = ''
   try {
     plan.value = await getPlan(planId)
-    planEntries.value = readPlanEntries(memberId, planId)
-    void restorePlanLocations(memberId, planId)
+    await refreshPlanPlaces(planId)
   } catch (failure) {
     plan.value = undefined
     planError.value = failure instanceof Error ? failure.message : '플랜을 불러오지 못했어요.'
@@ -83,7 +83,7 @@ onActivated(() => { void loadPlan() })
 
 async function savePlan(input: PlanInput) {
   if (!plan.value) return
-  if (placePending.value) throw new Error('장소 일정 변경이 끝난 뒤 다시 저장해 주세요.')
+  if (placePending.value || placesRefreshing.value) throw new Error('장소 일정 변경이 끝난 뒤 다시 저장해 주세요.')
   const id = plan.value.id
   placePending.value = true
   try {
@@ -97,6 +97,7 @@ async function savePlan(input: PlanInput) {
     }))
   } finally {
     placePending.value = false
+    if (placesRefreshNeeded.value && plan.value) void refreshPlanPlaces(plan.value.id)
   }
 }
 
@@ -105,29 +106,31 @@ function setPlanEntries(entries: PlanEntry[]) {
   if (member.value && plan.value) rememberPlanEntries(member.value.id, plan.value.id, entries)
 }
 
-async function restorePlanLocations(memberId: number, planId: number) {
-  const missing = new Set(planEntries.value.filter(({ place }) => !place.location).map(({ place }) => place.id))
-  if (!missing.size) return
-  const ids = [...missing]
-  const results = await Promise.allSettled(ids.map(loadAttraction))
-  if (member.value?.id !== memberId || plan.value?.id !== planId) return
-  const locations = new Map(results.flatMap((result) =>
-    result.status === 'fulfilled' && result.value.location ? [[result.value.id, result.value.location] as const] : [],
-  ))
-  const removed = new Set(ids.filter((_, index) => {
-    const result = results[index]
-    return result?.status === 'rejected' && result.reason instanceof ApiError && result.reason.status === 404
-  }))
-  if (locations.size || removed.size) {
-    setPlanEntries(planEntries.value.filter(({ place }) => !removed.has(place.id)).map((entry) => {
-      const location = locations.get(entry.place.id)
-      return location ? { ...entry, place: { ...entry.place, location } } : entry
-    }))
+async function refreshPlanPlaces(planId: number) {
+  const memberId = member.value?.id
+  if (memberId === undefined || plan.value?.id !== planId) return
+  placesRefreshNeeded.value = true
+  if (placePending.value || placesRefreshing.value) return
+
+  placesRefreshing.value = true
+  placeError.value = ''
+  try {
+    while (placesRefreshNeeded.value) {
+      placesRefreshNeeded.value = false
+      const entries = await getPlanPlaces(planId)
+      if (member.value?.id !== memberId || plan.value?.id !== planId) return
+      const notes = new Map(readPlanEntries(memberId, planId).map(({ id, note }) => [id, note]))
+      setPlanEntries(entries.map(({ memo, ...entry }) => ({ ...entry, note: memo ?? notes.get(entry.id) ?? '' })))
+    }
+  } catch {
+    placeError.value = '일정을 불러오지 못했어요.'
+  } finally {
+    placesRefreshing.value = false
   }
 }
 
 async function changeEntries(change: (planId: number) => Promise<PlanEntry[]>) {
-  if (!plan.value || planLoading.value || placePending.value) return
+  if (!plan.value || planLoading.value || placePending.value || placesRefreshing.value) return
   placePending.value = true
   placeError.value = ''
   try {
@@ -136,6 +139,7 @@ async function changeEntries(change: (planId: number) => Promise<PlanEntry[]>) {
     placeError.value = failure instanceof Error ? failure.message : '장소 일정을 저장하지 못했어요.'
   } finally {
     placePending.value = false
+    if (placesRefreshNeeded.value && plan.value) void refreshPlanPlaces(plan.value.id)
   }
 }
 
@@ -411,7 +415,10 @@ async function closeChat() {
             <button type="button" @click="loadPlan">다시 불러오기</button>
           </div>
           <p v-else-if="planLoading" class="plan-notice" role="status">여행을 불러오는 중이에요.</p>
-          <p v-if="placeError && !selectedPlace" class="place-error" role="alert">{{ placeError }}</p>
+          <p v-if="placeError && !selectedPlace" class="place-error" role="alert">
+            {{ placeError }}
+            <button v-if="plan" type="button" @click="refreshPlanPlaces(plan.id)">일정 새로고침</button>
+          </p>
         </div>
         <div v-if="activeMenu === 'Plan' && member" class="plan-picker-footer">
           <button
@@ -480,6 +487,7 @@ async function closeChat() {
       :plan-id="plan?.id"
       :plan-error="plan ? undefined : planError"
       :plan-loading="planLoading"
+      :refresh-itinerary="refreshPlanPlaces"
       @close="closeChat"
     />
     <button

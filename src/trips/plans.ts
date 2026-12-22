@@ -1,4 +1,5 @@
 import { apiRequest } from '../api/client'
+import { toPlace, type AttractionSummary } from '../places/attractions'
 
 export type PlanInput = { title: string; startDate: string | null; endDate: string | null }
 export type TripPlan = PlanInput & { id: number }
@@ -23,6 +24,15 @@ export function updatePlan(id: number, input: PlanInput) {
 
 export function deletePlan(id: number) {
   return apiRequest<void>(planPath(id), { method: 'DELETE' })
+}
+
+type TripPlace = { id: number; visitDate: string | null; memo: string | null; attraction: AttractionSummary }
+
+export async function getPlanPlaces(planId: number) {
+  const places = await apiRequest<TripPlace[]>(`${planPath(planId)}/places`)
+  return places.map(({ id, visitDate, memo, attraction }) => ({
+    id: String(id), date: visitDate ?? undefined, memo, place: toPlace(attraction),
+  }))
 }
 
 export function addPlanPlace(planId: number, attractionId: number) {
