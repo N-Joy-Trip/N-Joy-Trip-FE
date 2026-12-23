@@ -44,10 +44,11 @@ async function approve() {
   approving.value = true
   error.value = ''
   try {
-    await approveProposal(props.planId, props.proposalId)
+    const approval = await approveProposal(props.planId, props.proposalId)
     props.refreshItinerary(props.planId)
     if (controller.signal.aborted) return
     preview.value.status = 'APPLIED'
+    preview.value.operatingInfoWarning = approval.operatingInfoWarning
   } catch (cause) {
     if (controller.signal.aborted) return
     if (cause instanceof ApiError && cause.status === 409) {
@@ -76,6 +77,10 @@ function visitSchedule(visit: ProposalVisit) {
       {{ expanded ? '미리보기 닫기' : '일정 미리보기' }}
     </button>
     <span v-if="preview?.status === 'APPLIED'" class="proposal-status" role="status">일정에 반영됨</span>
+
+    <p v-if="preview?.operatingInfoWarning" class="operating-info-warning" role="status">
+      {{ preview.operatingInfoWarning }}
+    </p>
 
     <div v-show="expanded" :id="previewId" class="preview">
       <p v-if="loading" class="proposal-status" role="status">일정을 불러오는 중이에요.</p>
@@ -141,5 +146,6 @@ function visitSchedule(visit: ProposalVisit) {
 .itinerary li { padding-block: 0.25rem; overflow-wrap: anywhere; }
 .itinerary li span { display: block; }
 .proposal-status { margin: 0; color: var(--text-muted); font-size: var(--text-small); overflow-wrap: anywhere; }
+.operating-info-warning { margin: 0.5rem 0 0; font-size: var(--text-small); }
 .approve { border: 0; }
 </style>

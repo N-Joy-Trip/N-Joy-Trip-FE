@@ -41,6 +41,13 @@ export function addPlanPlace(planId: number, attractionId: number) {
   })
 }
 
+export function savePlanPlaceMemo(planId: number, placeId: string, memo: string, memoExists: boolean) {
+  return apiRequest<void>(`${planPath(planId)}/places/${placeId}/memo`, {
+    method: memoExists ? 'PATCH' : 'POST',
+    body: JSON.stringify({ memo }),
+  })
+}
+
 export function deletePlanPlace(planId: number, placeId: string) {
   return apiRequest<void>(`${planPath(planId)}/places/${placeId}`, { method: 'DELETE' })
 }

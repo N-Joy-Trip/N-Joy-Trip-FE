@@ -9,13 +9,13 @@ import PlanPlaceCard from './PlanPlaceCard.vue'
 const props = defineProps<{
   plan: TripPlan
   savePlan: (input: PlanInput) => Promise<void>
+  saveNote: (entryId: string, note: string) => Promise<void>
   calendar: PlanCalendar
   scrollContainer: HTMLElement | null
   detailsPanelId: string
   selectedPlaceId?: string
 }>()
 const emit = defineEmits<{
-  'save-note': [entryId: string, note: string]
   'move-entry': [entryId: string, date: string | undefined, beforeEntryId?: string]
   'remove-entry': [entryId: string]
   'open-details': [place: Place]
@@ -160,7 +160,7 @@ onBeforeUnmount(resetInteraction)
             :can-move-down="index < section.entries.length - 1"
             :details-panel-id="detailsPanelId"
             :details-open="selectedPlaceId === entry.place.id"
-            @save-note="emit('save-note', entry.id, $event)"
+            :save-note="(note) => props.saveNote(entry.id, note)"
             @assign-date="moveEntry(entry, $event)"
             @reorder="reorderEntry(section.day?.date, section.entries, index, $event)"
             @remove="emit('remove-entry', entry.id)"
