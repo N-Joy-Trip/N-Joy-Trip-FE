@@ -5,6 +5,7 @@ import PlacePhoto from './PlacePhoto.vue'
 
 const props = defineProps<{
   entry: PlanEntry
+  saveNote: (note: string) => Promise<void>
   dateOptions: readonly { date: string; label: string }[]
   currentDate?: string
   detailsPanelId: string
@@ -13,7 +14,6 @@ const props = defineProps<{
   canMoveDown: boolean
 }>()
 const emit = defineEmits<{
-  'save-note': [note: string]
   'assign-date': [date?: string]
   reorder: [direction: -1 | 1]
   remove: []
@@ -28,6 +28,8 @@ const dateChoicesId = useId()
 const memoOpen = ref(false)
 const dateChoicesOpen = ref(false)
 const draft = ref('')
+const memoSaving = ref(false)
+const memoError = ref('')
 const dateChoices = useTemplateRef('dateChoices')
 const dragHandle = useTemplateRef('dragHandle')
 const memoInput = useTemplateRef('memoInput')
@@ -44,7 +46,9 @@ async function closeMemo() {
 }
 
 async function toggleMemo() {
+  if (memoSaving.value) return
   if (memoOpen.value) return closeMemo()
+  memoError.value = ''
 
   draft.value = props.entry.note
   memoOpen.value = true
@@ -52,9 +56,18 @@ async function toggleMemo() {
   memoInput.value?.focus()
 }
 
-function saveMemo() {
-  emit('save-note', draft.value.trim())
-  void closeMemo()
+async function saveMemo() {
+  if (memoSaving.value) return
+  memoSaving.value = true
+  memoError.value = ''
+  try {
+    await props.saveNote(draft.value)
+    await closeMemo()
+  } catch (failure) {
+    memoError.value = failure instanceof Error ? failure.message : '메모를 저장하지 못했어요.'
+  } finally {
+    memoSaving.value = false
+  }
 }
 
 function closeDateChoices() {
@@ -171,10 +184,11 @@ function cancelDrag() {
 
     <form v-show="memoOpen" :id="formId" class="memo-form" @submit.prevent="saveMemo">
       <label class="sr-only" :for="formId + '-text'">{{ entry.place.name }} 메모 내용</label>
-      <textarea :id="formId + '-text'" ref="memoInput" v-model="draft" rows="3" placeholder="이 장소에 대한 메모" />
+      <textarea :id="formId + '-text'" ref="memoInput" v-model="draft" :disabled="memoSaving" maxlength="2000" rows="3" placeholder="이 장소에 대한 메모" />
+      <p v-if="memoError" role="alert">{{ memoError }}</p>
       <div class="memo-actions">
-        <button type="button" @click="closeMemo">취소</button>
-        <button class="primary-action" type="submit">저장</button>
+        <button type="button" :disabled="memoSaving" @click="closeMemo">취소</button>
+        <button class="primary-action" type="submit" :disabled="memoSaving">{{ memoSaving ? '저장 중…' : '저장' }}</button>
       </div>
     </form>
   </div>

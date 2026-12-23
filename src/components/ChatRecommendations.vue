@@ -10,42 +10,60 @@ const emit = defineEmits<{ 'open-attraction': [place: Place] }>()
 <template>
   <ul class="recommendations" aria-label="추천 관광지">
     <li v-for="place in recommendations" :key="place.attractionId" class="destination">
-      <button type="button" class="destination-link" :aria-label="`${place.name} 상세 보기`"
-        @click="emit('open-attraction', toPlace(place))">
-        <img v-if="place.imageUrl" :src="place.imageUrl" alt="" class="destination-image"
-          loading="lazy" decoding="async" />
-        <span class="destination-name">{{ place.name }}</span>
-        <span aria-hidden="true" class="destination-arrow">›</span>
-      </button>
-      <div v-if="place.evidence" class="evidence">
-        <strong>추천 근거</strong>
-        <p>{{ place.evidence }}</p>
+      <img v-if="place.imageUrl" :src="place.imageUrl" alt="" class="destination-image"
+        loading="lazy" decoding="async" />
+      <div class="destination-copy">
+        <div class="destination-name">{{ place.name }}</div>
+        <p v-if="place.summary" class="destination-summary">{{ place.summary }}</p>
       </div>
+      <button type="button" class="destination-details" aria-controls="place-detail"
+        :aria-label="`${place.name} 상세 보기`" @click="emit('open-attraction', toPlace(place))">
+        상세 보기
+      </button>
     </li>
   </ul>
 </template>
 
 <style scoped>
-.recommendations { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.destination { border: 1px solid var(--border); border-radius: var(--radius-control); overflow: hidden; }
-.destination-link {
+.recommendations {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+.destination {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  width: 100%;
-  padding: 0.5rem 0.625rem;
+  gap: 0.5rem;
+  padding: 0.625rem;
+}
+.destination + .destination { border-top: 1px solid var(--border); }
+.destination-image { width: 2.75rem; height: 2.75rem; flex: none; border-radius: 0.375rem; object-fit: cover; }
+.destination-copy { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.destination-name { font-weight: 650; }
+.destination-summary {
+  display: -webkit-box;
+  margin: 0.125rem 0 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-small);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.destination-details {
+  flex: none;
+  min-height: 2rem;
+  padding-inline: 0.625rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
   background: var(--surface);
-  color: inherit;
-  border: 0;
+  color: var(--accent-text);
   font: inherit;
-  text-align: start;
+  font-size: var(--text-small);
+  font-weight: 650;
+  white-space: nowrap;
   cursor: pointer;
 }
-.destination-link:hover, .destination-link:focus-visible { background: var(--surface-hover); }
-.destination-link:focus-visible { outline-offset: -2px; }
-.destination-image { width: 3.5rem; height: 2.625rem; flex: none; border-radius: 0.375rem; object-fit: cover; }
-.destination-name { flex: 1; min-width: 0; font-weight: 650; overflow-wrap: anywhere; }
-.destination-arrow { color: var(--text-muted); }
-.evidence { padding: 0.5rem 0.625rem; border-top: 1px solid var(--border); font-size: var(--text-small); }
-.evidence p { margin: 0.25rem 0 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.destination-details:hover { background: var(--surface-hover); }
 </style>

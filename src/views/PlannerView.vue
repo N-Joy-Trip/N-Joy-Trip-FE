@@ -13,7 +13,7 @@ import SidePanel from '../components/SidePanel.vue'
 import type { PlannerMenu } from '../plannerMenus'
 import type { MapViewport, Place, PlaceCategory } from '../places/place'
 import { loadAttraction, loadAttractionPage, placeSearchEnabled, searchAttractions, suggestAttractions } from '../places/attractions'
-import { addPlanPlace, deletePlanPlace, getPlan, getPlanPlaces, movePlanPlace, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
+import { addPlanPlace, deletePlanPlace, getPlan, getPlanPlaces, movePlanPlace, savePlanPlaceMemo, updatePlan, type PlanInput, type TripPlan } from '../trips/plans'
 import { getPlanCalendar, readPlanEntries, rememberPlanEntries, type PlanEntry, type TravelDates } from '../trips/tripPlan'
 
 const props = defineProps<{ activeMenu?: PlannerMenu; planId?: number }>()
@@ -119,8 +119,14 @@ async function refreshPlanPlaces(planId: number) {
       placesRefreshNeeded.value = false
       const entries = await getPlanPlaces(planId)
       if (member.value?.id !== memberId || plan.value?.id !== planId) return
-      const notes = new Map(readPlanEntries(memberId, planId).map(({ id, note }) => [id, note]))
-      setPlanEntries(entries.map(({ memo, ...entry }) => ({ ...entry, note: memo ?? notes.get(entry.id) ?? '' })))
+      const localDrafts = new Map(readPlanEntries(memberId, planId)
+        .filter(({ memoExists }) => !memoExists)
+        .map(({ id, note }) => [id, note]))
+      setPlanEntries(entries.map(({ memo, ...entry }) => ({
+        ...entry,
+        note: memo ?? localDrafts.get(entry.id) ?? '',
+        memoExists: memo !== null,
+      })))
     }
   } catch {
     placeError.value = '일정을 불러오지 못했어요.'
@@ -151,7 +157,7 @@ function addToPlan(place: Place) {
   if (isInPlan(place)) return
   void changeEntries(async (planId) => {
     const { id } = await addPlanPlace(planId, Number(place.id))
-    return [...planEntries.value, { id: String(id), place, note: '' }]
+    return [...planEntries.value, { id: String(id), place, note: '', memoExists: false }]
   })
 }
 
@@ -174,8 +180,23 @@ function movePlanEntry(entryId: string, date?: string, beforeId?: string) {
   })
 }
 
-function savePlanNote(entryId: string, note: string) {
-  setPlanEntries(planEntries.value.map((entry) => entry.id === entryId ? { ...entry, note } : entry))
+async function savePlanNote(entryId: string, note: string) {
+  const planId = plan.value?.id
+  const memberId = member.value?.id
+  const entry = planEntries.value.find(({ id }) => id === entryId)
+  if (planId === undefined || memberId === undefined || !entry) throw new Error('여행 일정을 다시 열어 주세요.')
+  if (planLoading.value || placePending.value || placesRefreshing.value) throw new Error('일정 변경이 끝나면 다시 저장해 주세요.')
+
+  placePending.value = true
+  try {
+    await savePlanPlaceMemo(planId, entryId, note, entry.memoExists)
+    if (plan.value?.id === planId && member.value?.id === memberId) {
+      setPlanEntries(planEntries.value.map((item) => item.id === entryId ? { ...item, note, memoExists: true } : item))
+    }
+  } finally {
+    placePending.value = false
+    if (placesRefreshNeeded.value && plan.value) void refreshPlanPlaces(plan.value.id)
+  }
 }
 
 const selectedPlace = ref<Place>()
@@ -339,7 +360,6 @@ async function openChat() {
 }
 
 async function openRecommendedPlace(place: Place) {
-  chatOpen.value = false
   pickerOpen.value = false
   void selectPlace(place)
   await nextTick()
@@ -411,7 +431,7 @@ async function closeChat() {
             @open-details="selectPlace"
             @move-entry="movePlanEntry"
             @remove-entry="removePlanEntry"
-            @save-note="savePlanNote"
+            :save-note="savePlanNote"
             @highlight-day="highlightedDate = $event"
           />
           <div v-else-if="!member" class="plan-notice">
@@ -465,40 +485,42 @@ async function closeChat() {
       </SidePanel>
     </div>
 
-    <SidePanel
-      v-show="selectedPlace && !pickerOpen"
-      :key="selectedPlace?.id"
-      id="place-detail"
-      class="place-detail-overlay"
-      :title="selectedPlace?.name ?? ''"
-      :inset="Boolean(activeMenu)"
-      close-label="장소 상세 닫기"
-      @close="closePlaceDetail"
-    >
-      <PlaceDetail
-        v-if="selectedPlace"
-        :place="selectedPlace"
-        :loading="detailLoading"
-        :in-plan="isInPlan(selectedPlace)"
-        :can-add-to-plan="Boolean(plan) && !planLoading"
-        :add-pending="placePending"
-        @add-to-plan="addToPlan"
-      />
-      <p v-if="placeError" class="place-error" role="alert">{{ placeError }}</p>
-    </SidePanel>
+    <div class="planner-overlays" :class="{ 'planner-overlays--split': chatOpen && selectedPlace && !pickerOpen }">
+      <SidePanel
+        v-show="selectedPlace && !pickerOpen"
+        :key="selectedPlace?.id"
+        id="place-detail"
+        class="place-detail-overlay"
+        :title="selectedPlace?.name ?? ''"
+        :inset="Boolean(activeMenu)"
+        close-label="장소 상세 닫기"
+        @close="closePlaceDetail"
+      >
+        <PlaceDetail
+          v-if="selectedPlace"
+          :place="selectedPlace"
+          :loading="detailLoading"
+          :in-plan="isInPlan(selectedPlace)"
+          :can-add-to-plan="Boolean(plan) && !planLoading"
+          :add-pending="placePending"
+          @add-to-plan="addToPlan"
+        />
+        <p v-if="placeError" class="place-error" role="alert">{{ placeError }}</p>
+      </SidePanel>
 
-    <ChatPanel
-      v-if="chatMounted"
-      v-show="chatOpen"
-      ref="chat"
-      :open="chatOpen"
-      :plan-id="plan?.id"
-      :plan-error="plan ? undefined : planError"
-      :plan-loading="planLoading"
-      :refresh-itinerary="refreshPlanPlaces"
-      @open-attraction="openRecommendedPlace"
-      @close="closeChat"
-    />
+      <ChatPanel
+        v-if="chatMounted"
+        v-show="chatOpen"
+        ref="chat"
+        :open="chatOpen"
+        :plan-id="plan?.id"
+        :plan-error="plan ? undefined : planError"
+        :plan-loading="planLoading"
+        :refresh-itinerary="refreshPlanPlaces"
+        @open-attraction="openRecommendedPlace"
+        @close="closeChat"
+      />
+    </div>
     <button
       v-show="!chatOpen"
       ref="chatLauncher"
@@ -593,6 +615,39 @@ async function closeChat() {
     inset-block-end: var(--panel-height);
     width: min(21rem, calc((100% - var(--rail-width)) * 0.82));
   }
+}
+
+.planner-overlays { display: contents; }
+
+@media (max-width: 75rem) {
+  .planner-overlays--split {
+    position: absolute;
+    z-index: 4;
+    inset-block: var(--chat-edge);
+    inset-inline: calc(var(--rail-width) + var(--chat-edge)) var(--chat-edge);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--panel-gap);
+    pointer-events: none;
+  }
+
+  .planner-overlays--split > .place-detail-overlay,
+  .planner-overlays--split > :deep(.chat-panel) {
+    position: relative;
+    inset: auto;
+    width: min(28rem, 100%);
+    pointer-events: auto;
+  }
+
+  .planner-overlays--split > .place-detail-overlay {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    border-radius: var(--radius-card);
+  }
+
+  .planner-overlays--split > :deep(.chat-panel) { flex: none; }
 }
 
 .chat-launcher {
