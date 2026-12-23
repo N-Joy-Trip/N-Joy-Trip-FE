@@ -15,6 +15,7 @@ type ProposalPreview = {
   status: 'PENDING_APPROVAL' | 'APPLIED'
   before: ProposalVisit[]
   after: ProposalVisit[]
+  operatingInfoWarning?: string | null
 }
 
 function proposalPath(planId: number, proposalId: number) {
@@ -26,5 +27,5 @@ export function loadProposal(planId: number, proposalId: number, signal: AbortSi
 }
 
 export function approveProposal(planId: number, proposalId: number) {
-  return apiRequest<unknown>(`${proposalPath(planId, proposalId)}/approval`, { method: 'POST' })
+  return apiRequest<{ operatingInfoWarning?: string | null }>(`${proposalPath(planId, proposalId)}/approval`, { method: 'POST' })
 }

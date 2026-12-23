@@ -1,7 +1,7 @@
 import { apiBaseUrl, apiRequest } from '../api/client'
 import type { AttractionSummary } from '../places/attractions'
 
-export type ChatRecommendation = AttractionSummary & { evidence: string | null }
+export type ChatRecommendation = AttractionSummary & { summary?: string | null }
 
 export type ChatMessage = {
   id: number

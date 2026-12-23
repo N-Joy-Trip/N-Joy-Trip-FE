@@ -9,6 +9,7 @@ export interface PlanEntry {
   place: Place
   date?: string
   note: string
+  memoExists: boolean
 }
 
 function entriesKey(memberId: number, planId: number) {
